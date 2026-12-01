@@ -1,0 +1,10 @@
+# Jai build output
+.build/
+main
+main.dSYM/
+
+# Rendered images
+*.ppm
+
+# macOS
+.DS_Store
