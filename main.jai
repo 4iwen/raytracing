@@ -3,7 +3,21 @@
 #load "color.jai";
 #load "ray.jai";
 
+hit_sphere :: (center: Point3, radius: float32, ray: Ray) -> bool {
+    oc: Vector3 = center - ray.origin;
+    a := dot(ray.direction, ray.direction);
+    b := -2.0 * dot(ray.direction, oc);
+    c := dot(oc, oc) - radius * radius;
+    discriminant := b * b - 4 * a * c;
+    return discriminant >= 0;
+}
+
 ray_color :: (ray: Ray) -> Color {
+    if (hit_sphere(Point3.{0, 0, -1}, 0.5, ray)) {
+        return Color.{1, 0, 0};
+    }
+
+    // "sky color"
     unit_direction: Vector3 = normalize(ray.direction);
     t := (unit_direction.y + 1.0) / 2;
     blue  := Color.{0.5, 0.7, 1.0};
