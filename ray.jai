@@ -7,6 +7,6 @@ Ray :: struct {
     direction: Vector3;
 };
 
-ray_at :: (ray: Ray, t: float64) -> Point3 {
+ray_at :: (ray: Ray, t: float32) -> Point3 {
     return ray.origin + t * ray.direction;
 }

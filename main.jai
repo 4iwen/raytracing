@@ -3,18 +3,25 @@
 #load "color.jai";
 #load "ray.jai";
 
-hit_sphere :: (center: Point3, radius: float32, ray: Ray) -> bool {
+hit_sphere :: (center: Point3, radius: float32, ray: Ray) -> float32 {
     oc: Vector3 = center - ray.origin;
     a := dot(ray.direction, ray.direction);
     b := -2.0 * dot(ray.direction, oc);
     c := dot(oc, oc) - radius * radius;
     discriminant := b * b - 4 * a * c;
-    return discriminant >= 0;
+
+    if discriminant < 0.0 {
+        return -1.0;
+    }
+
+    return (-b - sqrt(discriminant)) / (2 * a);
 }
 
 ray_color :: (ray: Ray) -> Color {
-    if (hit_sphere(Point3.{0, 0, -1}, 0.5, ray)) {
-        return Color.{1, 0, 0};
+    hit: float32 =hit_sphere(Point3.{0, 0, -1}, 0.5, ray);
+    if hit > 0.0 {
+        normal: Vector3 = normalize(ray_at(ray, hit) - Vector3.{0, 0, -1});
+        return (normal + Color.{1, 1, 1}) / 2;
     }
 
     // "sky color"
@@ -22,16 +29,16 @@ ray_color :: (ray: Ray) -> Color {
     t := (unit_direction.y + 1.0) / 2;
     blue  := Color.{0.5, 0.7, 1.0};
     white := Color.{1.0, 1.0, 1.0};
-    return lerp(blue, white, t);
+    return lerp(white, blue, t);
 }
 
 main :: () {
     // Image dimensions config.
-    aspect_ratio: float64 = 16.0 / 9.0;
+    aspect_ratio: float32 = 16.0 / 9.0;
     image_width:  s64 = 1080;
-    
+
     // Calculate the image height based on the image width and the aspect ratio.
-    image_height: s64 = cast(s64) (image_width / aspect_ratio);
+    image_height: s64 = cast(s64) (cast(float32) image_width / aspect_ratio);
     // Ensure that it is atleast 1.
     image_height      = ifx image_height < 1 then 1 else image_height;
 
@@ -51,7 +58,7 @@ main :: () {
     //                  *-----------------*
     //
     viewport_u := Vector3.{viewport_width, 0, 0};
-    viewport_v := Vector3.{0, viewport_height, 0};
+    viewport_v := Vector3.{0, -viewport_height, 0};
 
     // Calculate the horizontal and vertical delta vectors from pixel to pixel.
     pixel_delta_u: Vector3 = viewport_u / cast(float32) image_width;
