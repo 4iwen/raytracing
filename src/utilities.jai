@@ -70,3 +70,16 @@ reflect :: (
 ) -> Vector3 {
     return vector - 2 * dot(vector, normal) * normal;
 }
+
+// Refracts a unit vector through a surface with the given unit normal.
+// refractive_index_ratio is the index of the incident side over the index of the transmitted side.
+refract :: (
+    unit_direction:         Vector3,
+    normal:                 Vector3,
+    refractive_index_ratio: float32
+) -> Vector3 {
+    cos_theta:             float32 = min(dot(-unit_direction, normal), 1.0);
+    ray_out_perpendicular: Vector3 = refractive_index_ratio * (unit_direction + cos_theta * normal);
+    ray_out_parallel:      Vector3 = -sqrt(abs(1.0 - length_squared(ray_out_perpendicular))) * normal;
+    return ray_out_perpendicular + ray_out_parallel;
+}

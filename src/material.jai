@@ -16,6 +16,8 @@ scatter :: (
             did_scatter, attenuation, scattered = lambertian_scatter(cast(*Lambertian) material, ray_in, record);
         case Metal;
             did_scatter, attenuation, scattered = metal_scatter(cast(*Metal) material, ray_in, record);
+        case Dielectric;
+            did_scatter, attenuation, scattered = dielectric_scatter(cast(*Dielectric) material, ray_in, record);
     }
 
     return did_scatter, attenuation, scattered;
@@ -43,7 +45,7 @@ lambertian_scatter :: (
 ) -> bool, Color, Ray {
     scatter_direction: Vector3 = record.normal + random_unit_vector();
 
-    // Catch degenerate scatter direction
+    // Catch degenerate scatter direction.
     if vector3_near_zero(scatter_direction) {
         scatter_direction = record.normal;
     }
@@ -57,13 +59,16 @@ Metal :: struct {
     base.type = Metal;
 
     albedo: Color;
+    fuzz:   float32;
 }
 
 make_metal :: (
-    albedo: Color
+    albedo: Color,
+    fuzz:   float32
 ) -> Metal {
     metal: Metal;
     metal.albedo = albedo;
+    metal.fuzz   = ifx fuzz < 1 then fuzz else 1;
     return metal;
 }
 
@@ -73,7 +78,68 @@ metal_scatter :: (
     record: Hit_Record
 ) -> bool, Color, Ray {
     reflected: Vector3 = reflect(ray_in.direction, record.normal);
+    reflected          = normalize(reflected) + (metal.fuzz * random_unit_vector());
     scattered:     Ray = .{record.position, reflected};
 
-    return true, metal.albedo, scattered;
+    // Rays scattered below the surface are absorbed.
+    return dot(scattered.direction, record.normal) > 0, metal.albedo, scattered;
+}
+
+Dielectric :: struct {
+    using #as base: Material;
+    base.type = Dielectric;
+
+    // Refractive index in vacuum or air, or the ratio of the material's refractive index over
+    // the refractive index of the enclosing media
+    refraction_index: float32;
+}
+
+make_dielectric :: (
+    refraction_index: float32
+) -> Dielectric {
+    dielectric: Dielectric;
+    dielectric.refraction_index = refraction_index;
+    return dielectric;
+}
+
+dielectric_scatter :: (
+    dielectric: *Dielectric,
+    ray_in:      Ray,
+    record:      Hit_Record
+) -> bool, Color, Ray {
+    attenuation: Color = .{1.0, 1.0, 1.0};
+    
+    refraction_ratio: float32;
+    if record.front_face { 
+        refraction_ratio = 1.0 / dielectric.refraction_index;
+    } else {
+        refraction_ratio = dielectric.refraction_index;
+    }
+    
+    unit_direction: Vector3 = normalize(ray_in.direction);
+    cos_theta:      float32 = min(dot(-unit_direction, record.normal), 1.0);
+    sin_theta:      float32 = sqrt(1.0 - cos_theta * cos_theta);
+
+    // Snell's law has no solution when the ray is too glancing, so the ray must reflect.
+    cannot_refract: bool = refraction_ratio * sin_theta > 1.0;
+    direction: Vector3;
+    if cannot_refract || schlick_reflectance(cos_theta, refraction_ratio) > random_get_zero_to_one_open() {
+        direction = reflect(unit_direction, record.normal);
+    } else {
+        direction = refract(unit_direction, record.normal, refraction_ratio);
+    }
+
+    scattered: Ray = .{record.position, direction};
+
+    return true, attenuation, scattered;
+}
+
+// Use Schlick's approximation for reflectance.
+schlick_reflectance :: (
+    cosine:           float32,
+    refraction_ratio: float32
+) -> float32 {
+    r0: float32 = (1 - refraction_ratio) / (1 + refraction_ratio);
+    r0          = r0 * r0;
+    return r0 + (1 - r0) * pow(1 - cosine, 5);
 }
