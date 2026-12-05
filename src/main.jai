@@ -8,12 +8,22 @@
 
 main :: () {
     // World setup
-    sphere_1: Sphere = make_sphere(.{0, 0, -1}, 0.5);
-    sphere_2: Sphere = make_sphere(.{0, -100.5, -1}, 100);
+    material_ground: Lambertian = make_lambertian(.{0.8, 0.8, 0.0});
+    material_center: Lambertian = make_lambertian(.{0.1, 0.2, 0.5});
+    material_left:        Metal = make_metal(.{0.8, 0.8, 0.8});
+    material_right:       Metal = make_metal(.{0.8, 0.6, 0.2});
+
+    sphere_ground: Sphere = make_sphere(.{ 0.0, -100.5, -1.0}, 100.0, *material_ground);
+    sphere_center: Sphere = make_sphere(.{ 0.0,    0.0, -1.2},   0.5, *material_center);
+    sphere_left:   Sphere = make_sphere(.{-1.0,    0.0, -1.0},   0.5, *material_left);
+    sphere_right:  Sphere = make_sphere(.{ 1.0,    0.0, -1.0},   0.5, *material_right);
+
     world: Hittable_List;
-    hittable_list_add(*world, *sphere_1);
-    hittable_list_add(*world, *sphere_2);
-    
+    hittable_list_add(*world, *sphere_ground);
+    hittable_list_add(*world, *sphere_center);
+    hittable_list_add(*world, *sphere_left);
+    hittable_list_add(*world, *sphere_right);
+
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,

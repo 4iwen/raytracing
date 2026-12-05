@@ -2,17 +2,20 @@ Sphere :: struct {
     using #as base: Hittable;
     base.type = Sphere;
 
-    center: Point3;
-    radius: float32;
+    center:    Point3;
+    radius:    float32;
+    material: *Material;
 }
 
 make_sphere :: (
-    center: Point3,
-    radius: float32
+    center:    Point3,
+    radius:    float32,
+    material: *Material
 ) -> Sphere {
     sphere: Sphere;
-    sphere.center = center;
-    sphere.radius = max(0.0, radius);
+    sphere.center   = center;
+    sphere.radius   = max(0.0, radius);
+    sphere.material = material;
     return sphere;
 }
 
@@ -47,6 +50,7 @@ sphere_hit :: (
     record.position         = ray_at(ray, record.t);
     outward_normal: Vector3 = (record.position - sphere.center) / sphere.radius;
     set_face_normal(*record, ray, outward_normal);
+    record.material         = sphere.material;
 
     return true, record;
 }

@@ -1,6 +1,7 @@
 Hit_Record :: struct {
     position:   Point3;
     normal:     Vector3;
+    material:  *Material;
     t:          float32;
     front_face: bool;
 }

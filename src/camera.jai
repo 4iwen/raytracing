@@ -1,5 +1,7 @@
 #import "Random";
 
+#load "material.jai";
+
 Camera :: struct {
     aspect_ratio:  float32 = 1.0; // Ratio of image width over height
     image_width:       s64 = 100; // Rendered image width in pixel count
@@ -126,8 +128,12 @@ ray_color :: (
 
     did_hit, record := hit(world, ray, Interval.{0.001, FLOAT32_INFINITY});
     if did_hit {
-        direction: Vector3 = record.normal + random_unit_vector();
-        return ray_color(Ray.{record.position, direction}, depth - 1, world) / 2;
+        did_scatter, attenuation, scattered := scatter(record.material, ray, record);
+        if did_scatter {
+            return attenuation * ray_color(scattered, depth - 1, world);
+        }
+        
+        return Color.{0, 0, 0};
     }
 
     // "sky color"

@@ -56,3 +56,17 @@ random_on_hemisphere :: (normal: Vector3) -> Vector3 {
 
     return -on_unit_sphere;
 }
+
+// Returns true if the vector is close to zero in all dimensions.
+vector3_near_zero :: (vector: Vector3) -> bool {
+    threshold: float32 = 1.0e-8;
+    return abs(vector.x) < threshold && abs(vector.y) < threshold && abs(vector.z) < threshold;
+}
+
+// Reflects the vector across a surface with the given unit normal.
+reflect :: (
+    vector: Vector3,
+    normal: Vector3
+) -> Vector3 {
+    return vector - 2 * dot(vector, normal) * normal;
+}
