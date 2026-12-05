@@ -1,7 +1,6 @@
 # Jai build output
 .build/
-main
-main.dSYM/
+bin/
 
 # Rendered images
 *.ppm
