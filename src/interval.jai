@@ -25,3 +25,12 @@ interval_surrounds :: (
 ) -> bool {
     return interval.min < what && what < interval.max;
 }
+
+interval_clamp :: (
+    interval: Interval,
+    what:     float32
+) -> float32 {
+    if what < interval.min then return interval.min;
+    if what > interval.max then return interval.max;
+    return what;
+}

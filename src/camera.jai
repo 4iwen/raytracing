@@ -1,27 +1,35 @@
+#import "Random";
+
 Camera :: struct {
-    aspect_ratio: float32 = 1.0; // Ratio of image width over height
-    image_width:      s64 = 100; // Rendered image width in pixel count
+    aspect_ratio:  float32 = 1.0; // Ratio of image width over height
+    image_width:       s64 = 100; // Rendered image width in pixel count
+    samples_per_pixel: s64 = 10;  // Count of random samples for each pixel
     
-    image_height:        s64; // Rendered image height in pixel count
-    center:           Point3; // Centre of camera
-    pixel00_location: Point3; // Location of pixel [0, 0] 
-    pixel_delta_u:   Vector3; // Offset to pixel to the right
-    pixel_delta_v:   Vector3; // Offset to pixel below
+    image_height:            s64; // Rendered image height in pixel count
+    pixel_samples_scale: float32; // Color scale factor for a sum of pixel samples
+    center:               Point3; // Centre of camera
+    pixel00_location:     Point3; // Location of pixel [0, 0] 
+    pixel_delta_u:       Vector3; // Offset to pixel to the right
+    pixel_delta_v:       Vector3; // Offset to pixel below
 }
 
 make_camera :: (
-    aspect_ratio: float32,
-    image_width:  s64
+    aspect_ratio:      float32,
+    image_width:       s64,
+    samples_per_pixel: s64
 ) -> Camera {
     camera: Camera;
-    camera.aspect_ratio = aspect_ratio;
-    camera.image_width  = image_width;
-    using,except(aspect_ratio, image_width) camera;
+    camera.aspect_ratio       = aspect_ratio;
+    camera.image_width        = image_width;
+    camera.samples_per_pixel  = samples_per_pixel;
+    using,except(aspect_ratio, image_width, samples_per_pixel) camera;
 
     // Calculate the image height based on the image width and the aspect ratio.
     image_height = cast(s64) (cast(float32) image_width / aspect_ratio);
     // Ensure that it is atleast 1.
     image_height = ifx image_height < 1 then 1 else image_height;
+
+    pixel_samples_scale = 1.0 / samples_per_pixel;
 
     center                   = .{0, 0, 0};
     focal_length:    float32 = 1.0;
@@ -62,19 +70,46 @@ camera_render :: (
     for j: 0..image_height - 1 {
         print("\rScanlines remaining: % ", image_height - j, to_standard_error = true);
         for i: 0..image_width - 1 {
-            pixel_center:   Point3 = pixel00_location +
-                                     (cast(float32) i * pixel_delta_u) +
-                                     (cast(float32) j * pixel_delta_v);
-            ray_direction: Vector3 = pixel_center - center;
-            ray:               Ray = .{center, ray_direction};
-            pixel_color:     Color = ray_color(ray, world); 
-            write_color(pixel_color);
+            pixel_color: Color = .{0, 0, 0};
+            for sample: 0..samples_per_pixel - 1 {
+                ray: Ray = get_ray(camera, i, j);
+                pixel_color += ray_color(ray, world);
+            }
+            write_color(pixel_samples_scale * pixel_color);
         }
     }
     print("\rDone.                 \n", to_standard_error = true);
 }
 
 #scope_file
+
+// Construct a camera ray originating from the origin and directed at randomly sampled
+// point around the pixel location i, j.
+get_ray :: (
+    camera: *Camera,
+    i: s64,
+    j: s64
+) -> Ray {
+    using camera;
+    
+    offset:      Vector3 = sample_square();
+    pixel_sample: Point3 = pixel00_location +
+                           ((i + offset.x) * pixel_delta_u) +
+                           ((j + offset.y) * pixel_delta_v);
+    ray_origin:     Point3 = center;
+    ray_direction: Vector3 = pixel_sample - ray_origin;
+
+    return Ray.{ray_origin, ray_direction};
+}
+
+// Returns the vector to a random point in the [-0.5, -0.5]-[+0.5, +0.5] unit square.
+sample_square :: () -> Vector3 {
+    return Vector3.{
+        random_get_zero_to_one_open() - 0.5,
+        random_get_zero_to_one_open() - 0.5,
+        0
+    };
+}
 
 ray_color :: (
     ray:    Ray,
