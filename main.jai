@@ -1,27 +1,17 @@
 #import "Basic";
 
-#load "color.jai";
-#load "ray.jai";
+#load "utilities.jai";
+#load "hittable.jai";
+#load "sphere.jai";
+#load "hittable_list.jai";
 
-hit_sphere :: (center: Point3, radius: float32, ray: Ray) -> float32 {
-    oc: Vector3 = center - ray.origin;
-    a := dot(ray.direction, ray.direction);
-    b := -2.0 * dot(ray.direction, oc);
-    c := dot(oc, oc) - radius * radius;
-    discriminant := b * b - 4 * a * c;
-
-    if discriminant < 0.0 {
-        return -1.0;
-    }
-
-    return (-b - sqrt(discriminant)) / (2 * a);
-}
-
-ray_color :: (ray: Ray) -> Color {
-    hit: float32 =hit_sphere(Point3.{0, 0, -1}, 0.5, ray);
-    if hit > 0.0 {
-        normal: Vector3 = normalize(ray_at(ray, hit) - Vector3.{0, 0, -1});
-        return (normal + Color.{1, 1, 1}) / 2;
+ray_color :: (
+    ray:    Ray,
+    world: *Hittable
+) -> Color {
+    did_hit, record := hit(world, ray, 0, FLOAT32_INFINITY);
+    if did_hit {
+        return (record.normal + Color.{1, 1, 1}) / 2;
     }
 
     // "sky color"
@@ -35,12 +25,21 @@ ray_color :: (ray: Ray) -> Color {
 main :: () {
     // Image dimensions config.
     aspect_ratio: float32 = 16.0 / 9.0;
-    image_width:  s64 = 1080;
+    image_width:  s64 = 1920;
 
     // Calculate the image height based on the image width and the aspect ratio.
     image_height: s64 = cast(s64) (cast(float32) image_width / aspect_ratio);
     // Ensure that it is atleast 1.
     image_height      = ifx image_height < 1 then 1 else image_height;
+
+    // World setup
+    sphere_1 := make_sphere(.{0, 0, -1}, 0.5);
+    sphere_2 := make_sphere(.{0, -100.5, -1}, 100);
+
+    world: Hittable_List;
+    hittable_list_add(*world, *sphere_1);
+    hittable_list_add(*world, *sphere_2);
+    
 
     // Camera setup
     focal_length:    float32 = 1.0;
@@ -50,12 +49,12 @@ main :: () {
 
     // Setup the vectors across the horizontal and down the vertical viewport edges.
     //
-    //                     viewport_u -->
-    //                  *-----------------*
-    //    viewport_v    |                 |
-    //        |         |                 |
-    //        v         |                 |
-    //                  *-----------------*
+    //               viewport_u -->
+    //            *-----------------*
+    // viewport_v |                 |
+    //     |      |                 |
+    //     v      |                 |
+    //            *-----------------*
     //
     viewport_u := Vector3.{viewport_width, 0, 0};
     viewport_v := Vector3.{0, -viewport_height, 0};
@@ -80,7 +79,7 @@ main :: () {
             ray_direction: Vector3 = pixel_center - camera_center;
             ray := Ray.{camera_center, ray_direction};
 
-            pixel_color := ray_color(ray); 
+            pixel_color := ray_color(ray, *world); 
             write_color(pixel_color);
         }
     }
