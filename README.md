@@ -4,6 +4,8 @@ A raytracing learning journey, implemented in Jai!
 Following the books and tutorials from:
 - [_Ray Tracing in One Weekend_](https://raytracing.github.io/books/RayTracingInOneWeekend.html)
 
+![Showcase render](docs/showcase.png)
+
 ## Building
 
 `jai first.jai` builds the executable into `bin/`.
