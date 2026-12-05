@@ -6,7 +6,10 @@ Sphere :: struct {
     radius: float32;
 }
 
-make_sphere :: (center: Point3, radius: float32) -> Sphere {
+make_sphere :: (
+    center: Point3,
+    radius: float32
+) -> Sphere {
     sphere: Sphere;
     sphere.center = center;
     sphere.radius = max(0.0, radius);
@@ -20,17 +23,16 @@ sphere_hit :: (
 ) -> bool, Hit_Record {
     record: Hit_Record;
 
-    ray_to_center: Vector3 = sphere.center - ray.origin;
-    direction_length_squared := length_squared(ray.direction);
-    half_b := dot(ray.direction, ray_to_center);
-    constant_term := length_squared(ray_to_center) - square(sphere.radius);
-
-    discriminant := half_b * half_b - direction_length_squared * constant_term;
+    ray_to_center:            Vector3 = sphere.center - ray.origin;
+    direction_length_squared: float32 = length_squared(ray.direction);
+    half_b:                   float32 = dot(ray.direction, ray_to_center);
+    constant_term:            float32 = length_squared(ray_to_center) - square(sphere.radius);
+    discriminant:             float32 = half_b * half_b - direction_length_squared * constant_term;
     if discriminant < 0 {
         return false, record;
     }
 
-    sqrt_discriminant := sqrt(discriminant);
+    sqrt_discriminant: float32 = sqrt(discriminant);
 
     // Find the nearest root that lies in the acceptable range.
     root := (half_b - sqrt_discriminant) / direction_length_squared;
@@ -41,9 +43,9 @@ sphere_hit :: (
         }
     }
 
-    record.t        = root;
-    record.position = ray_at(ray, record.t);
-    outward_normal := (record.position - sphere.center) / sphere.radius;
+    record.t                = root;
+    record.position         = ray_at(ray, record.t);
+    outward_normal: Vector3 = (record.position - sphere.center) / sphere.radius;
     set_face_normal(*record, ray, outward_normal);
 
     return true, record;
