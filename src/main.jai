@@ -17,8 +17,9 @@ main :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 400,
-        samples_per_pixel = 100
+        image_width       = 720,
+        samples_per_pixel = 100,
+        max_depth         = 50
     );
     camera_render(*camera, *world);
 }

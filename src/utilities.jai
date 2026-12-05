@@ -1,3 +1,5 @@
+#import "Random";
+
 #load "color.jai";
 #load "ray.jai";
 #load "interval.jai";
@@ -8,4 +10,49 @@ degrees_to_radians :: (
     degrees: float32
 ) -> float32 {
     return degrees * PI / 180.0;
+}
+
+// Returns a random vector with every component in [0, 1).
+random_vector3_zero_to_one_open :: () -> Vector3 {
+    return Vector3.{
+        random_get_zero_to_one_open(),
+        random_get_zero_to_one_open(),
+        random_get_zero_to_one_open()
+    };
+}
+
+// Returns a random vector with every component in [min, max].
+random_vector3_within_range :: (
+    min: float32,
+    max: float32
+) -> Vector3 {
+    return Vector3.{
+        random_get_within_range(min, max),
+        random_get_within_range(min, max),
+        random_get_within_range(min, max)
+    };
+}
+
+// Returns a random vector of length 1, uniformly distributed over the sphere.
+random_unit_vector :: () -> Vector3 {
+    while true {
+        point:          Vector3 = random_vector3_within_range(-1, 1);
+        squared_length: float32 = length_squared(point);
+        if 1.0e-30 < squared_length && squared_length <= 1 {
+            return point / sqrt(squared_length);
+        }
+    }
+
+    return Vector3.{0, 0, 0};
+}
+
+// Returns a random unit vector that lies in the same hemisphere as the normal.
+random_on_hemisphere :: (normal: Vector3) -> Vector3 {
+    on_unit_sphere: Vector3 = random_unit_vector();
+    // In the same hemisphere as the normal
+    if dot(on_unit_sphere, normal) > 0 {
+        return on_unit_sphere;
+    }
+
+    return -on_unit_sphere;
 }

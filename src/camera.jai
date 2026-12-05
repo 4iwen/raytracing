@@ -4,6 +4,7 @@ Camera :: struct {
     aspect_ratio:  float32 = 1.0; // Ratio of image width over height
     image_width:       s64 = 100; // Rendered image width in pixel count
     samples_per_pixel: s64 = 10;  // Count of random samples for each pixel
+    max_depth:         s64 = 10;  // Maximum number of ray bounces into scene 
     
     image_height:            s64; // Rendered image height in pixel count
     pixel_samples_scale: float32; // Color scale factor for a sum of pixel samples
@@ -16,13 +17,15 @@ Camera :: struct {
 make_camera :: (
     aspect_ratio:      float32,
     image_width:       s64,
-    samples_per_pixel: s64
+    samples_per_pixel: s64,
+    max_depth:         s64
 ) -> Camera {
     camera: Camera;
     camera.aspect_ratio       = aspect_ratio;
     camera.image_width        = image_width;
     camera.samples_per_pixel  = samples_per_pixel;
-    using,except(aspect_ratio, image_width, samples_per_pixel) camera;
+    camera.max_depth          = max_depth;
+    using,except(aspect_ratio, image_width, samples_per_pixel, max_depth) camera;
 
     // Calculate the image height based on the image width and the aspect ratio.
     image_height = cast(s64) (cast(float32) image_width / aspect_ratio);
@@ -67,13 +70,13 @@ camera_render :: (
     using camera;
 
     print("P3\n% %\n255\n", image_width, image_height);
-    for j: 0..image_height - 1 {
-        print("\rScanlines remaining: % ", image_height - j, to_standard_error = true);
-        for i: 0..image_width - 1 {
+    for pixel_row: 0..image_height - 1 {
+        print("\rScanlines remaining: % ", image_height - pixel_row, to_standard_error = true);
+        for pixel_column: 0..image_width - 1 {
             pixel_color: Color = .{0, 0, 0};
             for sample: 0..samples_per_pixel - 1 {
-                ray: Ray = get_ray(camera, i, j);
-                pixel_color += ray_color(ray, world);
+                ray: Ray = camera_get_ray(camera, pixel_column, pixel_row);
+                pixel_color += ray_color(ray, max_depth, world);
             }
             write_color(pixel_samples_scale * pixel_color);
         }
@@ -84,18 +87,18 @@ camera_render :: (
 #scope_file
 
 // Construct a camera ray originating from the origin and directed at randomly sampled
-// point around the pixel location i, j.
-get_ray :: (
-    camera: *Camera,
-    i: s64,
-    j: s64
+// point around the pixel location (pixel_column, pixel_row).
+camera_get_ray :: (
+    camera:       *Camera,
+    pixel_column: s64,
+    pixel_row:    s64
 ) -> Ray {
     using camera;
     
     offset:      Vector3 = sample_square();
     pixel_sample: Point3 = pixel00_location +
-                           ((i + offset.x) * pixel_delta_u) +
-                           ((j + offset.y) * pixel_delta_v);
+                           ((pixel_column + offset.x) * pixel_delta_u) +
+                           ((pixel_row + offset.y) * pixel_delta_v);
     ray_origin:     Point3 = center;
     ray_direction: Vector3 = pixel_sample - ray_origin;
 
@@ -113,11 +116,18 @@ sample_square :: () -> Vector3 {
 
 ray_color :: (
     ray:    Ray,
+    depth:  s64,
     world: *Hittable
 ) -> Color {
-    did_hit, record := hit(world, ray, Interval.{0, FLOAT32_INFINITY});
+    // If we've exceeded the ray bounce limit, no more light is gathered.
+    if depth <= 0 {
+        return Color.{0, 0, 0};
+    }
+
+    did_hit, record := hit(world, ray, Interval.{0.001, FLOAT32_INFINITY});
     if did_hit {
-        return (record.normal + Color.{1, 1, 1}) / 2;
+        direction: Vector3 = random_on_hemisphere(record.normal);
+        return ray_color(Ray.{record.position, direction}, depth - 1, world) / 2;
     }
 
     // "sky color"
