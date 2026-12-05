@@ -126,7 +126,7 @@ ray_color :: (
 
     did_hit, record := hit(world, ray, Interval.{0.001, FLOAT32_INFINITY});
     if did_hit {
-        direction: Vector3 = random_on_hemisphere(record.normal);
+        direction: Vector3 = record.normal + random_unit_vector();
         return ray_color(Ray.{record.position, direction}, depth - 1, world) / 2;
     }
 
