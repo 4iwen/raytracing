@@ -1,5 +1,6 @@
 #load "color.jai";
 #load "ray.jai";
+#load "interval.jai";
 
 Point3 :: Vector3;
 

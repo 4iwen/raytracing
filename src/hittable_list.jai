@@ -14,17 +14,16 @@ hittable_list_clear :: (list: *Hittable_List) {
 }
 
 hittable_list_hit :: (
-    list:     *Hittable_List,
-    ray:       Ray,
-    ray_t_min: float32,
-    ray_t_max: float32
+    list: *Hittable_List,
+    ray:   Ray,
+    ray_t: Interval
 ) -> bool, Hit_Record {
     closest_record: Hit_Record;
     hit_anything:      bool = false;
-    closest_so_far: float32 = ray_t_max;
+    closest_so_far: float32 = ray_t.max;
 
     for list.objects {
-        did_hit, temp_record := hit(it, ray, ray_t_min, closest_so_far);
+        did_hit, temp_record := hit(it, ray, Interval.{ray_t.min, closest_so_far});
         if did_hit {
             hit_anything   = true;
             closest_so_far = temp_record.t;

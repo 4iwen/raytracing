@@ -20,17 +20,16 @@ Hittable :: struct {
 hit :: (
     hittable: *Hittable,
     ray:       Ray,
-    ray_t_min: float32,
-    ray_t_max: float32
+    ray_t:     Interval
 ) -> bool, Hit_Record {
     did_hit: bool;
     record:  Hit_Record;
 
     if hittable.type == {
         case Hittable_List;
-            did_hit, record = hittable_list_hit(cast(*Hittable_List) hittable, ray, ray_t_min, ray_t_max);
+            did_hit, record = hittable_list_hit(cast(*Hittable_List) hittable, ray, ray_t);
         case Sphere; 
-            did_hit, record = sphere_hit(cast(*Sphere) hittable, ray, ray_t_min, ray_t_max);
+            did_hit, record = sphere_hit(cast(*Sphere) hittable, ray, ray_t);
         case;
             assert(false, "hit: unknown Hittable type %", hittable.type);
     }

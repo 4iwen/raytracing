@@ -9,7 +9,7 @@ ray_color :: (
     ray:    Ray,
     world: *Hittable
 ) -> Color {
-    did_hit, record := hit(world, ray, 0, FLOAT32_INFINITY);
+    did_hit, record := hit(world, ray, Interval.{0, FLOAT32_INFINITY});
     if did_hit {
         return (record.normal + Color.{1, 1, 1}) / 2;
     }

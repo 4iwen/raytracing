@@ -14,10 +14,9 @@ make_sphere :: (center: Point3, radius: float32) -> Sphere {
 }
 
 sphere_hit :: (
-    sphere:   *Sphere,
-    ray:       Ray,
-    ray_t_min: float32,
-    ray_t_max: float32
+    sphere: *Sphere,
+    ray:     Ray,
+    ray_t:   Interval
 ) -> bool, Hit_Record {
     record: Hit_Record;
 
@@ -35,9 +34,9 @@ sphere_hit :: (
 
     // Find the nearest root that lies in the acceptable range.
     root := (half_b - sqrt_discriminant) / direction_length_squared;
-    if root <= ray_t_min || ray_t_max <= root {
+    if !interval_surrounds(ray_t, root) {
         root = (half_b + sqrt_discriminant) / direction_length_squared;
-        if root <= ray_t_min || ray_t_max <= root {
+        if !interval_surrounds(ray_t, root) {
             return false, record;
         }
     }
