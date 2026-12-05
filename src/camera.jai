@@ -3,65 +3,48 @@
 #load "material.jai";
 
 Camera :: struct {
-    aspect_ratio:  float32 = 1.0; // Ratio of image width over height
-    image_width:       s64 = 100; // Rendered image width in pixel count
-    samples_per_pixel: s64 = 10;  // Count of random samples for each pixel
-    max_depth:         s64 = 10;  // Maximum number of ray bounces into scene 
-    
+    // Configurable properties.
+    aspect_ratio:  float32 = 1.0;         // Ratio of image width over height
+    image_width:       s64 = 100;         // Rendered image width in pixel count
+    samples_per_pixel: s64 = 10;          // Count of random samples for each pixel
+    max_depth:         s64 = 10;          // Maximum number of ray bounces into scene 
+    vertical_fov:  float32 = 90;          // Vertical view angle (field of view)
+    look_from:      Point3 = .{0, 0, 0};  // Point camera is looking from
+    look_at:        Point3 = .{0, 0, -1}; // Point camera is looking at
+    view_up:       Vector3 = .{0, 1, 0};  // Camera-relative "up" direction
+
+    // Calculated and set by the make procedure.
     image_height:            s64; // Rendered image height in pixel count
     pixel_samples_scale: float32; // Color scale factor for a sum of pixel samples
     center:               Point3; // Centre of camera
     pixel00_location:     Point3; // Location of pixel [0, 0] 
     pixel_delta_u:       Vector3; // Offset to pixel to the right
     pixel_delta_v:       Vector3; // Offset to pixel below
+    frame_u:             Vector3; // Camera frame basis vector, pointing to camera right
+    frame_v:             Vector3; // Camera frame basis vector, pointing to camera up
+    frame_w:             Vector3; // Camera frame basis vector, pointing opposite the view direction
 }
 
 make_camera :: (
-    aspect_ratio:      float32,
+    aspect_ratio:  float32,
     image_width:       s64,
     samples_per_pixel: s64,
-    max_depth:         s64
+    max_depth:         s64,
+    vertical_fov:  float32,
+    look_from:      Point3,
+    look_at:        Point3,
+    view_up:       Vector3 = .{0, 1, 0}
 ) -> Camera {
     camera: Camera;
-    camera.aspect_ratio       = aspect_ratio;
-    camera.image_width        = image_width;
-    camera.samples_per_pixel  = samples_per_pixel;
-    camera.max_depth          = max_depth;
-    using,except(aspect_ratio, image_width, samples_per_pixel, max_depth) camera;
-
-    // Calculate the image height based on the image width and the aspect ratio.
-    image_height = cast(s64) (cast(float32) image_width / aspect_ratio);
-    // Ensure that it is atleast 1.
-    image_height = ifx image_height < 1 then 1 else image_height;
-
-    pixel_samples_scale = 1.0 / samples_per_pixel;
-
-    center                   = .{0, 0, 0};
-    focal_length:    float32 = 1.0;
-    viewport_height: float32 = 2.0;
-    viewport_width:  float32 = viewport_height * (cast(float32)image_width / image_height);
-
-    // Setup the vectors across the horizontal and down the vertical viewport edges.
-    //
-    //               viewport_u -->
-    //            *-----------------*
-    // viewport_v |                 |
-    //     |      |                 |
-    //     v      |                 |
-    //            *-----------------*
-    //
-    viewport_u: Vector3 = .{viewport_width, 0, 0};
-    viewport_v: Vector3 = .{0, -viewport_height, 0};
-
-    // Calculate the horizontal and vertical delta vectors from pixel to pixel.
-    pixel_delta_u = viewport_u / cast(float32) image_width;
-    pixel_delta_v = viewport_v / cast(float32) image_height;
-
-    // Calculate the location of the upper left pixel.
-    viewport_upper_left: Point3 =
-        center - Vector3.{0, 0, focal_length} - viewport_u / 2 - viewport_v / 2;
-    pixel00_location = viewport_upper_left + (pixel_delta_u + pixel_delta_v) / 2;
-
+    camera.aspect_ratio      = aspect_ratio;
+    camera.image_width       = image_width;
+    camera.samples_per_pixel = samples_per_pixel;
+    camera.max_depth         = max_depth;
+    camera.vertical_fov      = vertical_fov;
+    camera.look_from         = look_from;
+    camera.look_at           = look_at;
+    camera.view_up           = view_up;
+    camera_initialize(*camera);
     return camera;
 }
 
@@ -87,6 +70,54 @@ camera_render :: (
 }
 
 #scope_file
+
+// Calculates everything in the camera that is derived from the configurable properties.
+camera_initialize :: (camera: *Camera) {
+    using camera;
+
+    // Calculate the image height based on the image width and the aspect ratio.
+    image_height = cast(s64) (cast(float32) image_width / aspect_ratio);
+    // Ensure that it is atleast 1.
+    image_height = ifx image_height < 1 then 1 else image_height;
+
+    pixel_samples_scale = 1.0 / samples_per_pixel;
+
+    center = look_from;
+
+    // Determine viewport dimensions.
+    focal_length:         float32 = length(look_from - look_at);
+    vertical_fov_radians: float32 = degrees_to_radians(vertical_fov);
+    // Half of the viewport height at a distance of 1 from the camera.
+    half_height_ratio:    float32 = tan(vertical_fov_radians / 2);
+    viewport_height:      float32 = 2 * half_height_ratio * focal_length;
+    viewport_width:       float32 = viewport_height * (cast(float32)image_width / image_height);
+
+    // Calculate the u, v, w unit basis vectors for the camera coordinate frame.
+    frame_w = normalize(look_from - look_at);
+    frame_u = normalize(cross(view_up, frame_w));
+    frame_v = cross(frame_w, frame_u);
+
+    // Setup the vectors across the horizontal and down the vertical viewport edges.
+    //
+    //               viewport_u -->
+    //            *-----------------*
+    // viewport_v |                 |
+    //     |      |                 |
+    //     v      |                 |
+    //            *-----------------*
+    //
+    viewport_u: Vector3 = viewport_width * frame_u;   // Vector across viewport horizontal edge
+    viewport_v: Vector3 = viewport_height * -frame_v; // Vector down viewport vertical edge
+
+    // Calculate the horizontal and vertical delta vectors from pixel to pixel.
+    pixel_delta_u = viewport_u / cast(float32) image_width;
+    pixel_delta_v = viewport_v / cast(float32) image_height;
+
+    // Calculate the location of the upper left pixel.
+    viewport_upper_left: Point3 =
+        center - (focal_length * frame_w) - viewport_u / 2 - viewport_v / 2;
+    pixel00_location = viewport_upper_left + (pixel_delta_u + pixel_delta_v) / 2;
+}
 
 // Construct a camera ray originating from the origin and directed at randomly sampled
 // point around the pixel location (pixel_column, pixel_row).
@@ -132,7 +163,7 @@ ray_color :: (
         if did_scatter {
             return attenuation * ray_color(scattered, depth - 1, world);
         }
-        
+
         return Color.{0, 0, 0};
     }
 
