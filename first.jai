@@ -28,6 +28,7 @@ setup_workspace :: (
     make_directory_if_it_does_not_exist("./bin");
     build_options.output_path = "./bin";
     build_options.output_type = output_type;
+    set_optimization(*build_options, .VERY_OPTIMIZED);
     set_build_options(build_options, workspace);
 
     return true, workspace;
