@@ -1,7 +1,8 @@
 # Raytracing
 A raytracing learning journey, implemented in Jai!
 
-Following the books and tutorials from [Ray Tracing in One Weekend](https://raytracing.github.io/).
+Following the books and tutorials from:
+- [_Ray Tracing in One Weekend_](https://raytracing.github.io/books/RayTracingInOneWeekend.html)
 
 ## Building
 

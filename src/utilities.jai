@@ -57,6 +57,15 @@ random_on_hemisphere :: (normal: Vector3) -> Vector3 {
     return -on_unit_sphere;
 }
 
+random_in_unit_disk :: () -> Vector3 {
+    while true {
+        point: Vector3 = .{random_get_within_range(-1, 1), random_get_within_range(-1, 1), 0};
+        if length_squared(point) < 1 then return point;
+    }
+
+    return Vector3.{0, 0, 0};
+}
+
 // Returns true if the vector is close to zero in all dimensions.
 vector3_near_zero :: (vector: Vector3) -> bool {
     threshold: float32 = 1.0e-8;

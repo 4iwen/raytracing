@@ -36,6 +36,9 @@ main :: () {
         vertical_fov      = 20,
         look_from         = .{-2, 2, 1},
         look_at           = .{0, 0, -1},
+        view_up           = .{0, 1, 0},
+        defocus_angle     = 10.0,
+        focus_distance    = 3.4
     );
     camera_render(*camera, *world);
 }

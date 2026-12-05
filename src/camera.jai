@@ -4,14 +4,16 @@
 
 Camera :: struct {
     // Configurable properties.
-    aspect_ratio:  float32 = 1.0;         // Ratio of image width over height
-    image_width:       s64 = 100;         // Rendered image width in pixel count
-    samples_per_pixel: s64 = 10;          // Count of random samples for each pixel
-    max_depth:         s64 = 10;          // Maximum number of ray bounces into scene 
-    vertical_fov:  float32 = 90;          // Vertical view angle (field of view)
-    look_from:      Point3 = .{0, 0, 0};  // Point camera is looking from
-    look_at:        Point3 = .{0, 0, -1}; // Point camera is looking at
-    view_up:       Vector3 = .{0, 1, 0};  // Camera-relative "up" direction
+    aspect_ratio:   float32 = 1.0;         // Ratio of image width over height
+    image_width:        s64 = 100;         // Rendered image width in pixel count
+    samples_per_pixel:  s64 = 10;          // Count of random samples for each pixel
+    max_depth:          s64 = 10;          // Maximum number of ray bounces into scene 
+    vertical_fov:   float32 = 90;          // Vertical view angle (field of view)
+    look_from:       Point3 = .{0, 0, 0};  // Point camera is looking from
+    look_at:         Point3 = .{0, 0, -1}; // Point camera is looking at
+    view_up:        Vector3 = .{0, 1, 0};  // Camera-relative "up" direction
+    defocus_angle:  float32 = 0;           // Variation angle of rays through each pixel
+    focus_distance: float32 = 10;          // Distance from camera look_from point to plane of perfect focus
 
     // Calculated and set by the make procedure.
     image_height:            s64; // Rendered image height in pixel count
@@ -23,17 +25,21 @@ Camera :: struct {
     frame_u:             Vector3; // Camera frame basis vector, pointing to camera right
     frame_v:             Vector3; // Camera frame basis vector, pointing to camera up
     frame_w:             Vector3; // Camera frame basis vector, pointing opposite the view direction
+    defocus_disk_u:      Vector3; // Defocus disk horizontal radius
+    defocus_disk_v:      Vector3; // Defocus disk vertical radius
 }
 
 make_camera :: (
-    aspect_ratio:  float32,
-    image_width:       s64,
-    samples_per_pixel: s64,
-    max_depth:         s64,
-    vertical_fov:  float32,
-    look_from:      Point3,
-    look_at:        Point3,
-    view_up:       Vector3 = .{0, 1, 0}
+    aspect_ratio:   float32,
+    image_width:        s64,
+    samples_per_pixel:  s64,
+    max_depth:          s64,
+    vertical_fov:   float32,
+    look_from:       Point3,
+    look_at:         Point3,
+    view_up:        Vector3,
+    defocus_angle:  float32,
+    focus_distance: float32
 ) -> Camera {
     camera: Camera;
     camera.aspect_ratio      = aspect_ratio;
@@ -44,6 +50,8 @@ make_camera :: (
     camera.look_from         = look_from;
     camera.look_at           = look_at;
     camera.view_up           = view_up;
+    camera.defocus_angle     = defocus_angle;
+    camera.focus_distance    = focus_distance;
     camera_initialize(*camera);
     return camera;
 }
@@ -85,11 +93,10 @@ camera_initialize :: (camera: *Camera) {
     center = look_from;
 
     // Determine viewport dimensions.
-    focal_length:         float32 = length(look_from - look_at);
     vertical_fov_radians: float32 = degrees_to_radians(vertical_fov);
     // Half of the viewport height at a distance of 1 from the camera.
     half_height_ratio:    float32 = tan(vertical_fov_radians / 2);
-    viewport_height:      float32 = 2 * half_height_ratio * focal_length;
+    viewport_height:      float32 = 2 * half_height_ratio * focus_distance;
     viewport_width:       float32 = viewport_height * (cast(float32)image_width / image_height);
 
     // Calculate the u, v, w unit basis vectors for the camera coordinate frame.
@@ -115,12 +122,17 @@ camera_initialize :: (camera: *Camera) {
 
     // Calculate the location of the upper left pixel.
     viewport_upper_left: Point3 =
-        center - (focal_length * frame_w) - viewport_u / 2 - viewport_v / 2;
+        center - (focus_distance * frame_w) - viewport_u / 2 - viewport_v / 2;
     pixel00_location = viewport_upper_left + (pixel_delta_u + pixel_delta_v) / 2;
+
+    // Calculate the camera defocus disk basis vectors.
+    defocus_radius: float32 = focus_distance * tan(degrees_to_radians(defocus_angle / 2));
+    defocus_disk_u          = frame_u * defocus_radius;
+    defocus_disk_v          = frame_v * defocus_radius;
 }
 
-// Construct a camera ray originating from the origin and directed at randomly sampled
-// point around the pixel location (pixel_column, pixel_row).
+// Construct a camera ray originating from the defocus disk and directed at randomly
+// sampled point around the pixel location (pixel_column, pixel_row).
 camera_get_ray :: (
     camera:       *Camera,
     pixel_column: s64,
@@ -132,7 +144,7 @@ camera_get_ray :: (
     pixel_sample: Point3 = pixel00_location +
                            ((pixel_column + offset.x) * pixel_delta_u) +
                            ((pixel_row + offset.y) * pixel_delta_v);
-    ray_origin:     Point3 = center;
+    ray_origin:     Point3 = ifx defocus_angle <= 0 then center else camera_sample_defocus_disk(camera);
     ray_direction: Vector3 = pixel_sample - ray_origin;
 
     return Ray.{ray_origin, ray_direction};
@@ -145,6 +157,16 @@ sample_square :: () -> Vector3 {
         random_get_zero_to_one_open() - 0.5,
         0
     };
+}
+
+// Returns a random point in the camera defocus disk.
+camera_sample_defocus_disk :: (
+    camera: *Camera
+) -> Point3 {
+    using camera;
+
+    unit_disk_point: Vector3 = random_in_unit_disk();
+    return center + (unit_disk_point.x * defocus_disk_u) + (unit_disk_point.y * defocus_disk_v);
 }
 
 ray_color :: (
