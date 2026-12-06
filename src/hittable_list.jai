@@ -1,3 +1,5 @@
+#import "Basic";
+
 Hittable_List :: struct {
     #as using base: Hittable;
     base.type = Hittable_List;
@@ -12,6 +14,7 @@ hittable_list_add :: (list: *Hittable_List, object: *Hittable) {
 
 hittable_list_clear :: (list: *Hittable_List) {
     array_reset_keeping_memory(*list.objects);
+    list.bounding_box = AABB_EMPTY;
 }
 
 hittable_list_hit :: (
@@ -24,7 +27,7 @@ hittable_list_hit :: (
     closest_so_far: float32 = ray_t.max;
 
     for list.objects {
-        did_hit, temp_record := hit(it, ray, make_interval(ray_t.min, closest_so_far));
+        did_hit, temp_record := hittable_hit(it, ray, make_interval(ray_t.min, closest_so_far));
         if did_hit {
             hit_anything   = true;
             closest_so_far = temp_record.t;

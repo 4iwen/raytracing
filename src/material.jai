@@ -1,10 +1,14 @@
+#import "Basic";
+#import "Math";
+#import "Random";
+
 #load "texture.jai";
 
 Material :: struct {
     type: Type;
 }
 
-scatter :: (
+material_scatter :: (
     material: *Material,
     ray_in:    Ray,
     record:    Hit_Record
@@ -20,13 +24,15 @@ scatter :: (
             did_scatter, attenuation, scattered = metal_scatter(cast(*Metal) material, ray_in, record);
         case Dielectric;
             did_scatter, attenuation, scattered = dielectric_scatter(cast(*Dielectric) material, ray_in, record);
+        case;
+            assert(false, "material_scatter: unknown Material type %", material.type);
     }
 
     return did_scatter, attenuation, scattered;
 }
 
 Lambertian :: struct {
-    using #as base: Material;
+    #as using base: Material;
     base.type = Lambertian;
 
     texture: *Texture;
@@ -48,25 +54,8 @@ make_lambertian :: (
     return lambertian;
 }
 
-lambertian_scatter :: (
-    lambertian: *Lambertian,
-    ray_in:      Ray,
-    record:      Hit_Record
-) -> bool, Color, Ray {
-    scatter_direction: Vector3 = record.normal + random_unit_vector();
-
-    // Catch degenerate scatter direction.
-    if vector3_near_zero(scatter_direction) {
-        scatter_direction = record.normal;
-    }
-    scattered:     Ray = make_ray(record.position, scatter_direction, ray_in.time);
-    attenuation: Color = texture_get_value(lambertian.texture, record.uv, record.position);
-
-    return true, attenuation, scattered;
-}
-
 Metal :: struct {
-    using #as base: Material;
+    #as using base: Material;
     base.type = Metal;
 
     albedo: Color;
@@ -83,21 +72,8 @@ make_metal :: (
     return metal;
 }
 
-metal_scatter :: (
-    metal: *Metal,
-    ray_in: Ray,
-    record: Hit_Record
-) -> bool, Color, Ray {
-    reflected: Vector3 = reflect(ray_in.direction, record.normal);
-    reflected          = normalize(reflected) + (metal.fuzz * random_unit_vector());
-    scattered:     Ray = make_ray(record.position, reflected, ray_in.time);
-
-    // Rays scattered below the surface are absorbed.
-    return dot(scattered.direction, record.normal) > 0, metal.albedo, scattered;
-}
-
 Dielectric :: struct {
-    using #as base: Material;
+    #as using base: Material;
     base.type = Dielectric;
 
     // Refractive index in vacuum or air, or the ratio of the material's refractive index over
@@ -113,20 +89,52 @@ make_dielectric :: (
     return dielectric;
 }
 
+#scope_file
+
+lambertian_scatter :: (
+    lambertian: *Lambertian,
+    ray_in:      Ray,
+    record:      Hit_Record
+) -> bool, Color, Ray {
+    scatter_direction: Vector3 = record.normal + random_vector3_unit();
+
+    // Catch degenerate scatter direction.
+    if vector3_near_zero(scatter_direction) {
+        scatter_direction = record.normal;
+    }
+    scattered:     Ray = make_ray(record.position, scatter_direction, ray_in.time);
+    attenuation: Color = texture_get_value(lambertian.texture, record.uv, record.position);
+
+    return true, attenuation, scattered;
+}
+
+metal_scatter :: (
+    metal: *Metal,
+    ray_in: Ray,
+    record: Hit_Record
+) -> bool, Color, Ray {
+    reflected: Vector3 = reflect(ray_in.direction, record.normal);
+    reflected          = normalize(reflected) + (metal.fuzz * random_vector3_unit());
+    scattered:     Ray = make_ray(record.position, reflected, ray_in.time);
+
+    // Rays scattered below the surface are absorbed.
+    return dot(scattered.direction, record.normal) > 0, metal.albedo, scattered;
+}
+
 dielectric_scatter :: (
     dielectric: *Dielectric,
     ray_in:      Ray,
     record:      Hit_Record
 ) -> bool, Color, Ray {
     attenuation: Color = .{1.0, 1.0, 1.0};
-    
+
     refraction_ratio: float32;
-    if record.front_face { 
+    if record.front_face {
         refraction_ratio = 1.0 / dielectric.refraction_index;
     } else {
         refraction_ratio = dielectric.refraction_index;
     }
-    
+
     unit_direction: Vector3 = normalize(ray_in.direction);
     cos_theta:      float32 = min(dot(-unit_direction, record.normal), 1.0);
     sin_theta:      float32 = sqrt(1.0 - cos_theta * cos_theta);

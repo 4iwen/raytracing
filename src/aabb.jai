@@ -21,54 +21,54 @@ make_aabb :: (
     return aabb;
 }
 
-// Treat the two points a and b as extrema for the bounding box, so we don't require a
-// particular minimum/maximum coordinate order.
+// Treat the two points corner_a and corner_b as extrema for the bounding box, so we don't require
+// a particular minimum/maximum coordinate order.
 make_aabb :: (
-    a: Point3,
-    b: Point3
+    corner_a: Point3,
+    corner_b: Point3
 ) -> AABB {
     aabb: AABB;
-    aabb.x = ifx a.x <= b.x then make_interval(a.x, b.x) else make_interval(b.x, a.x);
-    aabb.y = ifx a.y <= b.y then make_interval(a.y, b.y) else make_interval(b.y, a.y);
-    aabb.z = ifx a.z <= b.z then make_interval(a.z, b.z) else make_interval(b.z, a.z);
+    aabb.x = ifx corner_a.x <= corner_b.x then make_interval(corner_a.x, corner_b.x) else make_interval(corner_b.x, corner_a.x);
+    aabb.y = ifx corner_a.y <= corner_b.y then make_interval(corner_a.y, corner_b.y) else make_interval(corner_b.y, corner_a.y);
+    aabb.z = ifx corner_a.z <= corner_b.z then make_interval(corner_a.z, corner_b.z) else make_interval(corner_b.z, corner_a.z);
     return aabb;
 }
 
 // Create the box tightly enclosing the two input boxes.
 make_aabb :: (
-    a: AABB,
-    b: AABB
+    box_a: AABB,
+    box_b: AABB
 ) -> AABB {
     aabb: AABB;
-    aabb.x = make_interval(a.x, b.x);
-    aabb.y = make_interval(a.y, b.y);
-    aabb.z = make_interval(a.z, b.z);
+    aabb.x = make_interval(box_a.x, box_b.x);
+    aabb.y = make_interval(box_a.y, box_b.y);
+    aabb.z = make_interval(box_a.z, box_b.z);
     return aabb;
 }
 
 aabb_hit :: (
-    aabb:         AABB,
-    ray:          Ray,
-    ray_t:        Interval
+    aabb:  AABB,
+    ray:   Ray,
+    ray_t: Interval
 ) -> bool {
-    ray_t_copy: Interval = ray_t;
+    ray_t_narrowed: Interval = ray_t;
 
     for axis: 0..2 {
-        axis_interval:    Interval = aabb.axis_interval[axis];
+        axis_interval:     Interval = aabb.axis_interval[axis];
         inverse_direction: float32  = 1.0 / ray.direction.component[axis];
 
-        t0: float32 = (axis_interval.min - ray.origin.component[axis]) * inverse_direction;
-        t1: float32 = (axis_interval.max - ray.origin.component[axis]) * inverse_direction;
+        t_at_axis_min: float32 = (axis_interval.min - ray.origin.component[axis]) * inverse_direction;
+        t_at_axis_max: float32 = (axis_interval.max - ray.origin.component[axis]) * inverse_direction;
 
-        if t0 < t1 {
-            if t0 > ray_t_copy.min then ray_t_copy.min = t0;
-            if t1 < ray_t_copy.max then ray_t_copy.max = t1;
+        if t_at_axis_min < t_at_axis_max {
+            if t_at_axis_min > ray_t_narrowed.min then ray_t_narrowed.min = t_at_axis_min;
+            if t_at_axis_max < ray_t_narrowed.max then ray_t_narrowed.max = t_at_axis_max;
         } else {
-            if t1 > ray_t_copy.min then ray_t_copy.min = t1;
-            if t0 < ray_t_copy.max then ray_t_copy.max = t0;
+            if t_at_axis_max > ray_t_narrowed.min then ray_t_narrowed.min = t_at_axis_max;
+            if t_at_axis_min < ray_t_narrowed.max then ray_t_narrowed.max = t_at_axis_min;
         }
 
-        if ray_t_copy.max <= ray_t_copy.min {
+        if ray_t_narrowed.max <= ray_t_narrowed.min {
             return false;
         }
     }

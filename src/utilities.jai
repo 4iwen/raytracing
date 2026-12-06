@@ -1,3 +1,5 @@
+#import "Basic";
+#import "Math";
 #import "Random";
 
 #load "color.jai";
@@ -21,20 +23,20 @@ random_vector3_zero_to_one_open :: () -> Vector3 {
     };
 }
 
-// Returns a random vector with every component in [min, max].
+// Returns a random vector with every component in [minimum, maximum].
 random_vector3_within_range :: (
-    min: float32,
-    max: float32
+    minimum: float32,
+    maximum: float32
 ) -> Vector3 {
     return Vector3.{
-        random_get_within_range(min, max),
-        random_get_within_range(min, max),
-        random_get_within_range(min, max)
+        random_get_within_range(minimum, maximum),
+        random_get_within_range(minimum, maximum),
+        random_get_within_range(minimum, maximum)
     };
 }
 
 // Returns a random vector of length 1, uniformly distributed over the sphere.
-random_unit_vector :: () -> Vector3 {
+random_vector3_unit :: () -> Vector3 {
     while true {
         point:          Vector3 = random_vector3_within_range(-1, 1);
         squared_length: float32 = length_squared(point);
@@ -47,8 +49,8 @@ random_unit_vector :: () -> Vector3 {
 }
 
 // Returns a random unit vector that lies in the same hemisphere as the normal.
-random_on_hemisphere :: (normal: Vector3) -> Vector3 {
-    on_unit_sphere: Vector3 = random_unit_vector();
+random_vector3_on_hemisphere :: (normal: Vector3) -> Vector3 {
+    on_unit_sphere: Vector3 = random_vector3_unit();
     // In the same hemisphere as the normal
     if dot(on_unit_sphere, normal) > 0 {
         return on_unit_sphere;
@@ -57,7 +59,7 @@ random_on_hemisphere :: (normal: Vector3) -> Vector3 {
     return -on_unit_sphere;
 }
 
-random_in_unit_disk :: () -> Vector3 {
+random_vector3_in_unit_disk :: () -> Vector3 {
     while true {
         point: Vector3 = .{random_get_within_range(-1, 1), random_get_within_range(-1, 1), 0};
         if length_squared(point) < 1 then return point;
@@ -81,14 +83,14 @@ reflect :: (
 }
 
 // Refracts a unit vector through a surface with the given unit normal.
-// refractive_index_ratio is the index of the incident side over the index of the transmitted side.
+// refraction_ratio is the index of the incident side over the index of the transmitted side.
 refract :: (
-    unit_direction:         Vector3,
-    normal:                 Vector3,
-    refractive_index_ratio: float32
+    unit_direction:   Vector3,
+    normal:           Vector3,
+    refraction_ratio: float32
 ) -> Vector3 {
     cos_theta:             float32 = min(dot(-unit_direction, normal), 1.0);
-    ray_out_perpendicular: Vector3 = refractive_index_ratio * (unit_direction + cos_theta * normal);
+    ray_out_perpendicular: Vector3 = refraction_ratio * (unit_direction + cos_theta * normal);
     ray_out_parallel:      Vector3 = -sqrt(abs(1.0 - length_squared(ray_out_perpendicular))) * normal;
     return ray_out_perpendicular + ray_out_parallel;
 }

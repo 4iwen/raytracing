@@ -1,3 +1,6 @@
+#import "Basic";
+#import "Math";
+
 #load "image.jai";
 
 // Base for everything that can give a color at a surface point.
@@ -25,7 +28,7 @@ texture_get_value :: (
 }
 
 Solid_Color_Texture :: struct {
-    using #as base: Texture;
+    #as using base: Texture;
     base.type = Solid_Color_Texture;
 
     albedo: Color;
@@ -47,17 +50,9 @@ make_solid_color_texture :: (
     return make_solid_color_texture(Color.{red, green, blue});
 }
 
-solid_color_texture_get_value :: (
-    texture: *Solid_Color_Texture,
-    uv:       Vector2,
-    position: Point3
-) -> Color {
-    return texture.albedo;
-}
-
 // A three-dimensional checker pattern, driven only by the position in space.
 Checker_Texture :: struct {
-    using #as base: Texture;
+    #as using base: Texture;
     base.type = Checker_Texture;
 
     inverse_scale: float32;
@@ -78,15 +73,40 @@ make_checker_texture :: (
 }
 
 make_checker_texture :: (
-    scale:   float32,
-    color_1: Color,
-    color_2: Color
+    scale:      float32,
+    even_color: Color,
+    odd_color:  Color
 ) -> Checker_Texture {
     even  := New(Solid_Color_Texture);
     odd   := New(Solid_Color_Texture);
-    even.* = make_solid_color_texture(color_1);
-    odd.*  = make_solid_color_texture(color_2);
+    even.* = make_solid_color_texture(even_color);
+    odd.*  = make_solid_color_texture(odd_color);
     return make_checker_texture(scale, even, odd);
+}
+
+Image_Texture :: struct {
+    #as using base: Texture;
+    base.type = Image_Texture;
+
+    image: Image;
+}
+
+make_image_texture :: (
+    filename: string
+) -> Image_Texture {
+    image_texture: Image_Texture;
+    image_texture.image = make_image(filename);
+    return image_texture;
+}
+
+#scope_file
+
+solid_color_texture_get_value :: (
+    solid_color_texture: *Solid_Color_Texture,
+    uv:                   Vector2,
+    position:             Point3
+) -> Color {
+    return solid_color_texture.albedo;
 }
 
 checker_texture_get_value :: (
@@ -101,21 +121,6 @@ checker_texture_get_value :: (
     is_even: bool = (x_integer + y_integer + z_integer) % 2 == 0;
 
     return texture_get_value(ifx is_even then checker_texture.even else checker_texture.odd, uv, position);
-}
-
-Image_Texture :: struct {
-    using #as base: Texture;
-    base.type = Image_Texture;
-
-    image: Image;
-}
-
-make_image_texture :: (
-    filename: string
-) -> Image_Texture {
-    image_texture: Image_Texture;
-    image_texture.image = make_image(filename);
-    return image_texture;
 }
 
 image_texture_get_value :: (

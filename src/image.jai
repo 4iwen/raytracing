@@ -1,9 +1,6 @@
 #import "Basic";
 #import "stb_image";
 
-// Number of color components per pixel: red, green and blue.
-IMAGE_COMPONENTS_PER_PIXEL :: 3;
-
 // Image data loaded from a file.
 Image :: struct {
     pixels: [] float32; // Linear (gamma = 1) pixel data, empty if nothing was loaded
@@ -48,12 +45,12 @@ image_free :: (
 
 // Returns the color of the pixel at x, y, clamped to the image edges.
 image_get_pixel :: (
-    image: *Image,
-    x:      s64,
-    y:      s64
+    image:       *Image,
+    pixel_column: s64,
+    pixel_row:    s64
 ) -> Color {
-    column: s64 = clamp(x, 0, image.width  - 1);
-    row:    s64 = clamp(y, 0, image.height - 1);
+    column: s64 = clamp(pixel_column, 0, image.width - 1);
+    row:    s64 = clamp(pixel_row, 0, image.height - 1);
 
     first_component: s64 = (row * image.width + column) * IMAGE_COMPONENTS_PER_PIXEL;
     return Color.{
@@ -62,3 +59,8 @@ image_get_pixel :: (
         image.pixels[first_component + 2]
     };
 }
+
+#scope_file
+
+// Number of color components per pixel: red, green and blue.
+IMAGE_COMPONENTS_PER_PIXEL :: 3;

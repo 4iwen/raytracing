@@ -1,7 +1,10 @@
+#import "Basic";
+#import "Math";
+
 #load "motion.jai";
 
 Sphere :: struct {
-    using #as base: Hittable;
+    #as using base: Hittable;
     base.type = Sphere;
 
     center_motion: Linear_Motion;
@@ -57,9 +60,9 @@ sphere_hit :: (
     current_center:           Point3  = linear_motion_at(sphere.center_motion, ray.time);
     ray_to_center:            Vector3 = current_center - ray.origin;
     direction_length_squared: float32 = length_squared(ray.direction);
-    half_b:                   float32 = dot(ray.direction, ray_to_center);
+    half_linear_term:         float32 = dot(ray.direction, ray_to_center);
     constant_term:            float32 = length_squared(ray_to_center) - square(sphere.radius);
-    discriminant:             float32 = half_b * half_b - direction_length_squared * constant_term;
+    discriminant:             float32 = half_linear_term * half_linear_term - direction_length_squared * constant_term;
     if discriminant < 0 {
         return false, record;
     }
@@ -67,9 +70,9 @@ sphere_hit :: (
     sqrt_discriminant: float32 = sqrt(discriminant);
 
     // Find the nearest root that lies in the acceptable range.
-    root := (half_b - sqrt_discriminant) / direction_length_squared;
+    root := (half_linear_term - sqrt_discriminant) / direction_length_squared;
     if !interval_surrounds(ray_t, root) {
-        root = (half_b + sqrt_discriminant) / direction_length_squared;
+        root = (half_linear_term + sqrt_discriminant) / direction_length_squared;
         if !interval_surrounds(ray_t, root) {
             return false, record;
         }
@@ -84,6 +87,8 @@ sphere_hit :: (
 
     return true, record;
 }
+
+#scope_file
 
 // Returns the surface coordinates of a point on the sphere of radius one, centered at the origin.
 // u: [0, 1] angle around the Y axis from X = -1.

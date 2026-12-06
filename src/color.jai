@@ -1,26 +1,29 @@
+#import "Basic";
 #import "Math";
 
 Color :: Vector3;
 
 write_color :: (pixel_color: Color) {
-    r: float32 = pixel_color.x;
-    g: float32 = pixel_color.y;
-    b: float32 = pixel_color.z;
+    red:   float32 = pixel_color.x;
+    green: float32 = pixel_color.y;
+    blue:  float32 = pixel_color.z;
 
     // Apply a linear to gamma transform for gamma 2
-    r = linear_to_gamma(r);
-    g = linear_to_gamma(g);
-    b = linear_to_gamma(b);
+    red   = linear_to_gamma(red);
+    green = linear_to_gamma(green);
+    blue  = linear_to_gamma(blue);
 
     // Translate the [0, 1] component values to the byte range [0, 255].
     intensity: Interval = make_interval(0, 0.999);
-    r_byte:         s64 = cast(s64) (256 * interval_clamp(intensity, r));
-    g_byte:         s64 = cast(s64) (256 * interval_clamp(intensity, g));
-    b_byte:         s64 = cast(s64) (256 * interval_clamp(intensity, b));
+    red_byte:       s64 = cast(s64) (256 * interval_clamp(intensity, red));
+    green_byte:     s64 = cast(s64) (256 * interval_clamp(intensity, green));
+    blue_byte:      s64 = cast(s64) (256 * interval_clamp(intensity, blue));
 
     // Write out the pixel color components.
-    print("% % %\n", r_byte, g_byte, b_byte);
+    print("% % %\n", red_byte, green_byte, blue_byte);
 }
+
+#scope_file
 
 linear_to_gamma :: (
     linear_component: float32

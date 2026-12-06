@@ -1,3 +1,6 @@
+#import "Basic";
+#import "Math";
+
 #load "aabb.jai";
 
 Hit_Record :: struct {
@@ -10,7 +13,7 @@ Hit_Record :: struct {
 }
 
 // Sets the hit record normal vector.
-// Parameter "outward_normal" is assumed to be a unit vector.
+// Parameter "outward_normal_unit" is assumed to be a unit vector.
 set_face_normal :: (record: *Hit_Record, ray: Ray, outward_normal_unit: Vector3) {
     record.front_face = dot(ray.direction, outward_normal_unit) < 0;
     record.normal     = ifx record.front_face then outward_normal_unit else -outward_normal_unit;
@@ -22,7 +25,7 @@ Hittable :: struct {
     bounding_box: AABB;
 }
 
-hit :: (
+hittable_hit :: (
     hittable: *Hittable,
     ray:       Ray,
     ray_t:     Interval
@@ -33,12 +36,12 @@ hit :: (
     if hittable.type == {
         case Hittable_List;
             did_hit, record = hittable_list_hit(cast(*Hittable_List) hittable, ray, ray_t);
-        case Sphere; 
+        case Sphere;
             did_hit, record = sphere_hit(cast(*Sphere) hittable, ray, ray_t);
         case BVH_Node;
             did_hit, record = bvh_node_hit(cast(*BVH_Node) hittable, ray, ray_t);
         case;
-            assert(false, "hit: unknown Hittable type %", hittable.type);
+            assert(false, "hittable_hit: unknown Hittable type %", hittable.type);
     }
 
     return did_hit, record;

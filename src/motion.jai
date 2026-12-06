@@ -1,3 +1,5 @@
+#import "Math";
+
 // A point moving in a straight line: at time 0 it is at start, at time 1 it is at start + displacement.
 Linear_Motion :: struct {
     start:        Point3;

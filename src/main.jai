@@ -1,4 +1,5 @@
 #import "Basic";
+#import "Math";
 #import "Random";
 
 #load "utilities.jai";

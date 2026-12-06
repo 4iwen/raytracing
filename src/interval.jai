@@ -1,3 +1,6 @@
+#import "Basic";
+#import "Math";
+
 // Default interval is empty.
 Interval :: struct {
     min: float32 =  FLOAT32_INFINITY;
@@ -8,18 +11,18 @@ INTERVAL_EMPTY:    Interval : .{ FLOAT32_INFINITY, -FLOAT32_INFINITY};
 INTERVAL_UNIVERSE: Interval : .{-FLOAT32_INFINITY,  FLOAT32_INFINITY};
 
 make_interval :: (
-    min: float32,
-    max: float32
+    minimum: float32,
+    maximum: float32
 ) -> Interval {
-    return Interval.{min, max};
+    return Interval.{minimum, maximum};
 }
 
 // Create the interval tightly enclosing the two input intervals.
 make_interval :: (
-    a: Interval,
-    b: Interval
+    interval_a: Interval,
+    interval_b: Interval
 ) -> Interval {
-    return make_interval(min(a.min, b.min), max(a.max, b.max));
+    return make_interval(min(interval_a.min, interval_b.min), max(interval_a.max, interval_b.max));
 }
 
 interval_size :: (
@@ -30,25 +33,25 @@ interval_size :: (
 
 interval_contains :: (
     interval: Interval,
-    what:     float32
+    value:    float32
 ) -> bool {
-    return interval.min <= what && what <= interval.max;
+    return interval.min <= value && value <= interval.max;
 }
 
 interval_surrounds :: (
     interval: Interval,
-    what:     float32
+    value:    float32
 ) -> bool {
-    return interval.min < what && what < interval.max;
+    return interval.min < value && value < interval.max;
 }
 
 interval_clamp :: (
     interval: Interval,
-    what:     float32
+    value:    float32
 ) -> float32 {
-    if what < interval.min then return interval.min;
-    if what > interval.max then return interval.max;
-    return what;
+    if value < interval.min then return interval.min;
+    if value > interval.max then return interval.max;
+    return value;
 }
 
 interval_expand :: (
