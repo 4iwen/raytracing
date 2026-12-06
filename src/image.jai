@@ -35,14 +35,6 @@ make_image :: (
     return image;
 }
 
-// Frees the pixel data and leaves the image empty.
-image_free :: (
-    image: *Image
-) {
-    free(image.pixels.data);
-    image.* = .{};
-}
-
 // Returns the color of the pixel at x, y, clamped to the image edges.
 image_get_pixel :: (
     image:       *Image,

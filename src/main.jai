@@ -1,4 +1,5 @@
 #import "Basic";
+#import "Flat_Pool";
 #import "Math";
 #import "Random";
 
@@ -10,6 +11,11 @@
 #load "camera.jai";
 
 main :: () {
+    // Everything allocated while rendering comes from this pool, which is released once at the end.
+    pool: Flat_Pool;
+    defer fini(*pool);
+    push_allocator(flat_pool_allocator_proc, *pool);
+
     // bouncing_spheres();
     // checkered_spheres();
     earth();
