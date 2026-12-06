@@ -9,10 +9,20 @@
 #load "camera.jai";
 
 main :: () {
+    // bouncing_spheres();
+    checkered_spheres();
+}
+
+bouncing_spheres :: () {
     // World setup
     world: Hittable_List;
 
-    material_ground: Lambertian = make_lambertian(.{0.5, 0.5, 0.5});
+    checker_texture: Checker_Texture = make_checker_texture(
+        0.32,
+        Color.{0.2, 0.3, 0.1},
+        Color.{0.9, 0.9, 0.9}
+    );
+    material_ground: Lambertian = make_lambertian(*checker_texture);
     sphere_ground:   Sphere     = make_sphere(.{0, -1000, 0}, 1000, *material_ground);
     hittable_list_add(*world, *sphere_ground);
 
@@ -85,4 +95,37 @@ main :: () {
         focus_distance    = 10.0
     );
     camera_render(*camera, *world_bvh);
+}
+
+checkered_spheres :: () {
+    // World setup
+    world: Hittable_List;
+
+    checker_texture: Checker_Texture = make_checker_texture(
+        0.32,
+        Color.{0.2, 0.3, 0.1},
+        Color.{0.9, 0.9, 0.9}
+    );
+    material_checker: Lambertian = make_lambertian(*checker_texture);
+
+    sphere_bottom: Sphere = make_sphere(.{0, -10, 0}, 10, *material_checker);
+    sphere_top:    Sphere = make_sphere(.{0,  10, 0}, 10, *material_checker);
+
+    hittable_list_add(*world, *sphere_bottom);
+    hittable_list_add(*world, *sphere_top);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 16.0 / 9.0,
+        image_width       = 400,
+        samples_per_pixel = 100,
+        max_depth         = 50,
+        vertical_fov      = 20,
+        look_from         = .{13, 2, 3},
+        look_at           = .{0, 0, 0},
+        view_up           = .{0, 1, 0},
+        defocus_angle     = 0,
+        focus_distance    = 10.0
+    );
+    camera_render(*camera, *world);
 }

@@ -5,6 +5,7 @@ Hit_Record :: struct {
     normal:     Vector3;
     material:  *Material;
     t:          float32;
+    uv:         Vector2;
     front_face: bool;
 }
 

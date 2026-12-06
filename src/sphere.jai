@@ -79,7 +79,23 @@ sphere_hit :: (
     record.position         = ray_at(ray, record.t);
     outward_normal: Vector3 = (record.position - current_center) / sphere.radius;
     set_face_normal(*record, ray, outward_normal);
+    record.uv               = sphere_get_uv(outward_normal);
     record.material         = sphere.material;
 
     return true, record;
+}
+
+// Returns the surface coordinates of a point on the sphere of radius one, centered at the origin.
+// u: [0, 1] angle around the Y axis from X = -1.
+// v: [0, 1] angle from Y = -1 to Y = +1.
+//     <1 0 0> yields <0.50 0.50>       <-1  0  0> yields <0.00 0.50>
+//     <0 1 0> yields <0.50 1.00>       < 0 -1  0> yields <0.50 0.00>
+//     <0 0 1> yields <0.25 0.50>       < 0  0 -1> yields <0.75 0.50>
+sphere_get_uv :: (
+    point: Point3
+) -> Vector2 {
+    theta: float32 = acos(-point.y);
+    phi:   float32 = atan2(-point.z, point.x) + PI;
+
+    return Vector2.{phi / (2 * PI), theta / PI};
 }

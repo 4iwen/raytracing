@@ -1,0 +1,100 @@
+// Base for everything that can give a color at a surface point.
+Texture :: struct {
+    type: Type;
+}
+
+texture_get_value :: (
+    texture: *Texture,
+    uv:       Vector2,
+    position: Point3
+) -> Color {
+    if texture.type == {
+        case Solid_Color_Texture;
+            return solid_color_texture_get_value(cast(*Solid_Color_Texture) texture, uv, position);
+        case Checker_Texture;
+            return checker_texture_get_value(cast(*Checker_Texture) texture, uv, position);
+        case;
+            assert(false, "texture_get_value: unknown Texture type %", texture.type);
+    }
+
+    return Color.{0, 0, 0};
+}
+
+Solid_Color_Texture :: struct {
+    using #as base: Texture;
+    base.type = Solid_Color_Texture;
+
+    albedo: Color;
+}
+
+make_solid_color_texture :: (
+    albedo: Color
+) -> Solid_Color_Texture {
+    texture: Solid_Color_Texture;
+    texture.albedo = albedo;
+    return texture;
+}
+
+make_solid_color_texture :: (
+    red:   float32,
+    green: float32,
+    blue:  float32
+) -> Solid_Color_Texture {
+    return make_solid_color_texture(Color.{red, green, blue});
+}
+
+solid_color_texture_get_value :: (
+    texture: *Solid_Color_Texture,
+    uv:       Vector2,
+    position: Point3
+) -> Color {
+    return texture.albedo;
+}
+
+// A three-dimensional checker pattern, driven only by the position in space.
+Checker_Texture :: struct {
+    using #as base: Texture;
+    base.type = Checker_Texture;
+
+    inverse_scale: float32;
+    even:         *Texture;
+    odd:          *Texture;
+}
+
+make_checker_texture :: (
+    scale: float32,
+    even: *Texture,
+    odd:  *Texture
+) -> Checker_Texture {
+    checker_texture: Checker_Texture;
+    checker_texture.inverse_scale = 1.0 / scale;
+    checker_texture.even          = even;
+    checker_texture.odd           = odd;
+    return checker_texture;
+}
+
+make_checker_texture :: (
+    scale:   float32,
+    color_1: Color,
+    color_2: Color
+) -> Checker_Texture {
+    even  := New(Solid_Color_Texture);
+    odd   := New(Solid_Color_Texture);
+    even.* = make_solid_color_texture(color_1);
+    odd.*  = make_solid_color_texture(color_2);
+    return make_checker_texture(scale, even, odd);
+}
+
+checker_texture_get_value :: (
+    checker_texture: *Checker_Texture,
+    uv:               Vector2,
+    position:         Point3
+) -> Color {
+    x_integer: s64 = cast(s64) floor(checker_texture.inverse_scale * position.x);
+    y_integer: s64 = cast(s64) floor(checker_texture.inverse_scale * position.y);
+    z_integer: s64 = cast(s64) floor(checker_texture.inverse_scale * position.z);
+
+    is_even: bool = (x_integer + y_integer + z_integer) % 2 == 0;
+
+    return texture_get_value(ifx is_even then checker_texture.even else checker_texture.odd, uv, position);
+}

@@ -1,3 +1,5 @@
+#load "texture.jai";
+
 Material :: struct {
     type: Type;
 }
@@ -27,14 +29,22 @@ Lambertian :: struct {
     using #as base: Material;
     base.type = Lambertian;
 
-    albedo: Color;
+    texture: *Texture;
 }
 
 make_lambertian :: (
     albedo: Color
 ) -> Lambertian {
+    texture  := New(Solid_Color_Texture);
+    texture.* = make_solid_color_texture(albedo);
+    return make_lambertian(texture);
+}
+
+make_lambertian :: (
+    texture: *Texture
+) -> Lambertian {
     lambertian: Lambertian;
-    lambertian.albedo = albedo;
+    lambertian.texture = texture;
     return lambertian;
 }
 
@@ -49,9 +59,10 @@ lambertian_scatter :: (
     if vector3_near_zero(scatter_direction) {
         scatter_direction = record.normal;
     }
-    scattered: Ray = make_ray(record.position, scatter_direction, ray_in.time);
+    scattered:     Ray = make_ray(record.position, scatter_direction, ray_in.time);
+    attenuation: Color = texture_get_value(lambertian.texture, record.uv, record.position);
 
-    return true, lambertian.albedo, scattered;
+    return true, attenuation, scattered;
 }
 
 Metal :: struct {
