@@ -1,21 +1,38 @@
+#load "motion.jai";
+
 Sphere :: struct {
     using #as base: Hittable;
     base.type = Sphere;
 
-    center:    Point3;
-    radius:    float32;
-    material: *Material;
+    center_motion: Linear_Motion;
+    radius:        float32;
+    material:     *Material;
 }
 
+// Stationary sphere.
 make_sphere :: (
-    center:    Point3,
-    radius:    float32,
-    material: *Material
+    static_center: Point3,
+    radius:        float32,
+    material:     *Material
 ) -> Sphere {
     sphere: Sphere;
-    sphere.center   = center;
-    sphere.radius   = max(0.0, radius);
-    sphere.material = material;
+    sphere.center_motion = Linear_Motion.{static_center, Vector3.{0, 0, 0}};
+    sphere.radius        = max(0.0, radius);
+    sphere.material      = material;
+    return sphere;
+}
+
+// Moving sphere.
+make_sphere :: (
+    center_start: Point3,
+    center_end:   Point3,
+    radius:       float32,
+    material:    *Material
+) -> Sphere {
+    sphere: Sphere;
+    sphere.center_motion = Linear_Motion.{center_start, center_end - center_start};
+    sphere.radius        = max(0.0, radius);
+    sphere.material      = material;
     return sphere;
 }
 
@@ -26,7 +43,8 @@ sphere_hit :: (
 ) -> bool, Hit_Record {
     record: Hit_Record;
 
-    ray_to_center:            Vector3 = sphere.center - ray.origin;
+    current_center:           Point3  = linear_motion_at(sphere.center_motion, ray.time);
+    ray_to_center:            Vector3 = current_center - ray.origin;
     direction_length_squared: float32 = length_squared(ray.direction);
     half_b:                   float32 = dot(ray.direction, ray_to_center);
     constant_term:            float32 = length_squared(ray_to_center) - square(sphere.radius);
@@ -48,7 +66,7 @@ sphere_hit :: (
 
     record.t                = root;
     record.position         = ray_at(ray, record.t);
-    outward_normal: Vector3 = (record.position - sphere.center) / sphere.radius;
+    outward_normal: Vector3 = (record.position - current_center) / sphere.radius;
     set_face_normal(*record, ray, outward_normal);
     record.material         = sphere.material;
 

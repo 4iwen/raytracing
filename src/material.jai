@@ -49,7 +49,7 @@ lambertian_scatter :: (
     if vector3_near_zero(scatter_direction) {
         scatter_direction = record.normal;
     }
-    scattered: Ray = .{record.position, scatter_direction};
+    scattered: Ray = make_ray(record.position, scatter_direction, ray_in.time);
 
     return true, lambertian.albedo, scattered;
 }
@@ -79,7 +79,7 @@ metal_scatter :: (
 ) -> bool, Color, Ray {
     reflected: Vector3 = reflect(ray_in.direction, record.normal);
     reflected          = normalize(reflected) + (metal.fuzz * random_unit_vector());
-    scattered:     Ray = .{record.position, reflected};
+    scattered:     Ray = make_ray(record.position, reflected, ray_in.time);
 
     // Rays scattered below the surface are absorbed.
     return dot(scattered.direction, record.normal) > 0, metal.albedo, scattered;
@@ -129,7 +129,7 @@ dielectric_scatter :: (
         direction = refract(unit_direction, record.normal, refraction_ratio);
     }
 
-    scattered: Ray = .{record.position, direction};
+    scattered: Ray = make_ray(record.position, direction, ray_in.time);
 
     return true, attenuation, scattered;
 }

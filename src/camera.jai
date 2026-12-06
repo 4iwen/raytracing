@@ -146,8 +146,9 @@ camera_get_ray :: (
                            ((pixel_row + offset.y) * pixel_delta_v);
     ray_origin:     Point3 = ifx defocus_angle <= 0 then center else camera_sample_defocus_disk(camera);
     ray_direction: Vector3 = pixel_sample - ray_origin;
+    ray_time:      float32 = random_get_zero_to_one_open();
 
-    return Ray.{ray_origin, ray_direction};
+    return make_ray(ray_origin, ray_direction, ray_time);
 }
 
 // Returns the vector to a random point in the [-0.5, -0.5]-[+0.5, +0.5] unit square.

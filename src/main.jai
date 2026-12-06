@@ -25,31 +25,32 @@ main :: () {
             };
 
             if length(center - Point3.{4, 0.2, 0}) > 0.9 {
-                sphere_material: *Material;
-
                 if choose_material < 0.8 {
                     // Diffuse
-                    albedo: Color   = random_vector3_zero_to_one_open() * random_vector3_zero_to_one_open();
-                    lambertian     := New(Lambertian);
-                    lambertian.*    = make_lambertian(albedo);
-                    sphere_material = lambertian;
+                    albedo: Color      = random_vector3_zero_to_one_open() * random_vector3_zero_to_one_open();
+                    lambertian        := New(Lambertian);
+                    lambertian.*       = make_lambertian(albedo);
+                    center_end: Point3 = center + Vector3.{0, random_get_within_range(0, 0.5), 0};
+                    sphere            := New(Sphere);
+                    sphere.*           = make_sphere(center, center_end, 0.2, lambertian);
+                    hittable_list_add(*world, sphere);
                 } else if choose_material < 0.95 {
                     // Metal
                     albedo: Color   = random_vector3_within_range(0.5, 1);
                     fuzz:   float32 = random_get_within_range(0, 0.5);
                     metal          := New(Metal);
                     metal.*         = make_metal(albedo, fuzz);
-                    sphere_material = metal;
+                    sphere         := New(Sphere);
+                    sphere.*        = make_sphere(center, 0.2, metal);
+                    hittable_list_add(*world, sphere);
                 } else {
                     // Glass
                     dielectric     := New(Dielectric);
                     dielectric.*    = make_dielectric(1.5);
-                    sphere_material = dielectric;
+                    sphere         := New(Sphere);
+                    sphere.*        = make_sphere(center, 0.2, dielectric);
+                    hittable_list_add(*world, sphere);
                 }
-
-                sphere  := New(Sphere);
-                sphere.* = make_sphere(center, 0.2, sphere_material);
-                hittable_list_add(*world, sphere);
             }
         }
     }
@@ -70,7 +71,7 @@ main :: () {
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
         image_width       = 400,
-        samples_per_pixel = 100,
+        samples_per_pixel = 300,
         max_depth         = 50,
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
