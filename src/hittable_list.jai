@@ -7,6 +7,7 @@ Hittable_List :: struct {
 
 hittable_list_add :: (list: *Hittable_List, object: *Hittable) {
     array_add(*list.objects, object);
+    list.bounding_box = make_aabb(list.bounding_box, object.bounding_box);
 }
 
 hittable_list_clear :: (list: *Hittable_List) {
@@ -23,7 +24,7 @@ hittable_list_hit :: (
     closest_so_far: float32 = ray_t.max;
 
     for list.objects {
-        did_hit, temp_record := hit(it, ray, Interval.{ray_t.min, closest_so_far});
+        did_hit, temp_record := hit(it, ray, make_interval(ray_t.min, closest_so_far));
         if did_hit {
             hit_anything   = true;
             closest_so_far = temp_record.t;

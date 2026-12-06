@@ -1,3 +1,5 @@
+#load "aabb.jai";
+
 Hit_Record :: struct {
     position:   Point3;
     normal:     Vector3;
@@ -15,7 +17,8 @@ set_face_normal :: (record: *Hit_Record, ray: Ray, outward_normal_unit: Vector3)
 
 // Base for everything a ray can hit.
 Hittable :: struct {
-    type: Type;
+    type:         Type;
+    bounding_box: AABB;
 }
 
 hit :: (
@@ -31,6 +34,8 @@ hit :: (
             did_hit, record = hittable_list_hit(cast(*Hittable_List) hittable, ray, ray_t);
         case Sphere; 
             did_hit, record = sphere_hit(cast(*Sphere) hittable, ray, ray_t);
+        case BVH_Node;
+            did_hit, record = bvh_node_hit(cast(*BVH_Node) hittable, ray, ray_t);
         case;
             assert(false, "hit: unknown Hittable type %", hittable.type);
     }

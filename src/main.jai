@@ -5,6 +5,7 @@
 #load "hittable.jai";
 #load "sphere.jai";
 #load "hittable_list.jai";
+#load "bvh.jai";
 #load "camera.jai";
 
 main :: () {
@@ -67,11 +68,14 @@ main :: () {
     hittable_list_add(*world, *sphere_left);
     hittable_list_add(*world, *sphere_right);
 
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
         image_width       = 400,
-        samples_per_pixel = 300,
+        samples_per_pixel = 100,
         max_depth         = 50,
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
@@ -80,5 +84,5 @@ main :: () {
         defocus_angle     = 0.6,
         focus_distance    = 10.0
     );
-    camera_render(*camera, *world);
+    camera_render(*camera, *world_bvh);
 }

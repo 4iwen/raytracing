@@ -19,6 +19,9 @@ make_sphere :: (
     sphere.center_motion = Linear_Motion.{static_center, Vector3.{0, 0, 0}};
     sphere.radius        = max(0.0, radius);
     sphere.material      = material;
+
+    radius_vector: Vector3 = .{sphere.radius, sphere.radius, sphere.radius};
+    sphere.bounding_box    = make_aabb(static_center - radius_vector, static_center + radius_vector);
     return sphere;
 }
 
@@ -33,6 +36,14 @@ make_sphere :: (
     sphere.center_motion = Linear_Motion.{center_start, center_end - center_start};
     sphere.radius        = max(0.0, radius);
     sphere.material      = material;
+
+    // Bounds of the whole range of motion, from time 0 to time 1.
+    radius_vector:  Vector3 = .{sphere.radius, sphere.radius, sphere.radius};
+    center_at_start: Point3 = linear_motion_at(sphere.center_motion, 0);
+    center_at_end:   Point3 = linear_motion_at(sphere.center_motion, 1);
+    box_at_start:      AABB = make_aabb(center_at_start - radius_vector, center_at_start + radius_vector);
+    box_at_end:        AABB = make_aabb(center_at_end - radius_vector, center_at_end + radius_vector);
+    sphere.bounding_box     = make_aabb(box_at_start, box_at_end);
     return sphere;
 }
 

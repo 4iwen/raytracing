@@ -180,7 +180,7 @@ ray_color :: (
         return Color.{0, 0, 0};
     }
 
-    did_hit, record := hit(world, ray, Interval.{0.001, FLOAT32_INFINITY});
+    did_hit, record := hit(world, ray, make_interval(0.001, FLOAT32_INFINITY));
     if did_hit {
         did_scatter, attenuation, scattered := scatter(record.material, ray, record);
         if did_scatter {
