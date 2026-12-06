@@ -1,3 +1,5 @@
+#load "image.jai";
+
 // Base for everything that can give a color at a surface point.
 Texture :: struct {
     type: Type;
@@ -13,6 +15,8 @@ texture_get_value :: (
             return solid_color_texture_get_value(cast(*Solid_Color_Texture) texture, uv, position);
         case Checker_Texture;
             return checker_texture_get_value(cast(*Checker_Texture) texture, uv, position);
+        case Image_Texture;
+            return image_texture_get_value(cast(*Image_Texture) texture, uv, position);
         case;
             assert(false, "texture_get_value: unknown Texture type %", texture.type);
     }
@@ -97,4 +101,35 @@ checker_texture_get_value :: (
     is_even: bool = (x_integer + y_integer + z_integer) % 2 == 0;
 
     return texture_get_value(ifx is_even then checker_texture.even else checker_texture.odd, uv, position);
+}
+
+Image_Texture :: struct {
+    using #as base: Texture;
+    base.type = Image_Texture;
+
+    image: Image;
+}
+
+make_image_texture :: (
+    filename: string
+) -> Image_Texture {
+    image_texture: Image_Texture;
+    image_texture.image = make_image(filename);
+    return image_texture;
+}
+
+image_texture_get_value :: (
+    image_texture: *Image_Texture,
+    uv:             Vector2,
+    position:       Point3
+) -> Color {
+    // Clamp input texture coordinates to [0, 1] x [1, 0].
+    unit_interval: Interval = make_interval(0, 1);
+    u: float32 = interval_clamp(unit_interval, uv.x);
+    v: float32 = 1.0 - interval_clamp(unit_interval, uv.y); // Flip V to image coordinates
+
+    pixel_column: s64 = cast(s64) (u * image_texture.image.width);
+    pixel_row:    s64 = cast(s64) (v * image_texture.image.height);
+
+    return image_get_pixel(*image_texture.image, pixel_column, pixel_row);
 }

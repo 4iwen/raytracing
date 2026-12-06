@@ -10,7 +10,8 @@
 
 main :: () {
     // bouncing_spheres();
-    checkered_spheres();
+    // checkered_spheres();
+    earth();
 }
 
 bouncing_spheres :: () {
@@ -122,6 +123,32 @@ checkered_spheres :: () {
         max_depth         = 50,
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
+        look_at           = .{0, 0, 0},
+        view_up           = .{0, 1, 0},
+        defocus_angle     = 0,
+        focus_distance    = 10.0
+    );
+    camera_render(*camera, *world);
+}
+
+earth :: () {
+    // World setup
+    world: Hittable_List;
+
+    earth_texture: Image_Texture = make_image_texture("images/earthmap.jpg");
+    earth_surface:    Lambertian = make_lambertian(*earth_texture);
+    globe:                Sphere = make_sphere(.{0, 0, 0}, 2, *earth_surface);
+
+    hittable_list_add(*world, *globe);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 16.0 / 9.0,
+        image_width       = 512,
+        samples_per_pixel = 100,
+        max_depth         = 50,
+        vertical_fov      = 20,
+        look_from         = .{0, 0, 12},
         look_at           = .{0, 0, 0},
         view_up           = .{0, 1, 0},
         defocus_angle     = 0,
