@@ -18,7 +18,8 @@ main :: () {
 
     // bouncing_spheres();
     // checkered_spheres();
-    earth();
+    // earth();
+    perlin_spheres();
 }
 
 bouncing_spheres :: () {
@@ -122,6 +123,9 @@ checkered_spheres :: () {
     hittable_list_add(*world, *sphere_bottom);
     hittable_list_add(*world, *sphere_top);
 
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
@@ -135,7 +139,7 @@ checkered_spheres :: () {
         defocus_angle     = 0,
         focus_distance    = 10.0
     );
-    camera_render(*camera, *world);
+    camera_render(*camera, *world_bvh);
 }
 
 earth :: () {
@@ -147,6 +151,9 @@ earth :: () {
     globe:                Sphere = make_sphere(.{0, 0, 0}, 2, *earth_surface);
 
     hittable_list_add(*world, *globe);
+
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
 
     // Rendering
     camera: Camera = make_camera(
@@ -161,5 +168,36 @@ earth :: () {
         defocus_angle     = 0,
         focus_distance    = 10.0
     );
-    camera_render(*camera, *world);
+    camera_render(*camera, *world_bvh);
+}
+
+perlin_spheres :: () {
+    // World setup
+    world: Hittable_List;
+
+    perlin_texture: Noise_Texture = make_noise_texture(4.0);
+    perlin_surface:    Lambertian = make_lambertian(*perlin_texture);
+    sphere_1:              Sphere = make_sphere(.{0, -1000, 0}, 1000, *perlin_surface);
+    sphere_2:              Sphere = make_sphere(.{0, 2, 0}, 2, *perlin_surface);
+
+    hittable_list_add(*world, *sphere_1);
+    hittable_list_add(*world, *sphere_2);
+
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 16.0 / 9.0,
+        image_width       = 400,
+        samples_per_pixel = 100,
+        max_depth         = 50,
+        vertical_fov      = 20,
+        look_from         = .{13, 2, 3},
+        look_at           = .{0,  0, 0},
+        view_up           = .{0,  1, 0},
+        defocus_angle     = 0,
+        focus_distance    = 10
+    );
+    camera_render(*camera, *world_bvh);
 }

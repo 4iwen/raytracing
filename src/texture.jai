@@ -2,6 +2,7 @@
 #import "Math";
 
 #load "image.jai";
+#load "perlin.jai";
 
 // Base for everything that can give a color at a surface point.
 Texture :: struct {
@@ -20,6 +21,8 @@ texture_get_value :: (
             return checker_texture_get_value(cast(*Checker_Texture) texture, uv, position);
         case Image_Texture;
             return image_texture_get_value(cast(*Image_Texture) texture, uv, position);
+        case Noise_Texture;
+            return noise_texture_get_value(cast(*Noise_Texture) texture, uv, position);
         case;
             assert(false, "texture_get_value: unknown Texture type %", texture.type);
     }
@@ -99,6 +102,23 @@ make_image_texture :: (
     return image_texture;
 }
 
+Noise_Texture :: struct {
+    #as using base: Texture;
+    base.type = Noise_Texture;
+
+    noise: Perlin_Noise;
+    scale: float32;
+}
+
+make_noise_texture :: (
+    scale: float32 = 1.0
+) -> Noise_Texture {
+    noise_texture: Noise_Texture;
+    noise_texture.noise = make_perlin_noise();
+    noise_texture.scale = scale;
+    return noise_texture;
+}
+
 #scope_file
 
 solid_color_texture_get_value :: (
@@ -137,4 +157,15 @@ image_texture_get_value :: (
     pixel_row:    s64 = cast(s64) (v * image_texture.image.height);
 
     return image_get_pixel(*image_texture.image, pixel_column, pixel_row);
+}
+
+noise_texture_get_value :: (
+    noise_texture: *Noise_Texture,
+    uv:             Vector2,
+    position:       Point3
+) -> Color {
+    using noise_texture;
+    return Color.{1, 1, 1} * (1.0 + perlin_noise_get_noise(*noise, scale * position)) / 2;
+    // return Color.{1, 1, 1} * perlin_noise_get_turbulence(*noise, position, 7);
+    // return Color.{0.5, 0.5, 0.5} * (1 + sin(scale * position.z + 10 * perlin_noise_get_turbulence(*noise, position, 7)));
 }
