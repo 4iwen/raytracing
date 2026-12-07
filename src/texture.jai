@@ -16,13 +16,13 @@ texture_get_value :: (
 ) -> Color {
     if texture.type == {
         case Solid_Color_Texture;
-            return solid_color_texture_get_value(cast(*Solid_Color_Texture) texture, uv, position);
+            return get_value(cast(*Solid_Color_Texture) texture, uv, position);
         case Checker_Texture;
-            return checker_texture_get_value(cast(*Checker_Texture) texture, uv, position);
+            return get_value(cast(*Checker_Texture) texture, uv, position);
         case Image_Texture;
-            return image_texture_get_value(cast(*Image_Texture) texture, uv, position);
+            return get_value(cast(*Image_Texture) texture, uv, position);
         case Noise_Texture;
-            return noise_texture_get_value(cast(*Noise_Texture) texture, uv, position);
+            return get_value(cast(*Noise_Texture) texture, uv, position);
         case;
             assert(false, "texture_get_value: unknown Texture type %", texture.type);
     }
@@ -121,7 +121,7 @@ make_noise_texture :: (
 
 #scope_file
 
-solid_color_texture_get_value :: (
+get_value :: (
     solid_color_texture: *Solid_Color_Texture,
     uv:                   Vector2,
     position:             Point3
@@ -129,7 +129,7 @@ solid_color_texture_get_value :: (
     return solid_color_texture.albedo;
 }
 
-checker_texture_get_value :: (
+get_value :: (
     checker_texture: *Checker_Texture,
     uv:               Vector2,
     position:         Point3
@@ -143,7 +143,7 @@ checker_texture_get_value :: (
     return texture_get_value(ifx is_even then checker_texture.even else checker_texture.odd, uv, position);
 }
 
-image_texture_get_value :: (
+get_value :: (
     image_texture: *Image_Texture,
     uv:             Vector2,
     position:       Point3
@@ -159,7 +159,7 @@ image_texture_get_value :: (
     return image_get_pixel(*image_texture.image, pixel_column, pixel_row);
 }
 
-noise_texture_get_value :: (
+get_value :: (
     noise_texture: *Noise_Texture,
     uv:             Vector2,
     position:       Point3

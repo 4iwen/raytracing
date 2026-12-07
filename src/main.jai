@@ -6,6 +6,7 @@
 #load "utilities.jai";
 #load "hittable.jai";
 #load "sphere.jai";
+#load "quad.jai";
 #load "hittable_list.jai";
 #load "bvh.jai";
 #load "camera.jai";
@@ -19,7 +20,9 @@ main :: () {
     // bouncing_spheres();
     // checkered_spheres();
     // earth();
-    perlin_spheres();
+    // perlin_spheres();
+    // quads();
+    showcase();
 }
 
 bouncing_spheres :: () {
@@ -198,6 +201,130 @@ perlin_spheres :: () {
         view_up           = .{0,  1, 0},
         defocus_angle     = 0,
         focus_distance    = 10
+    );
+    camera_render(*camera, *world_bvh);
+}
+
+quads :: () {
+    // World setup
+    world: Hittable_List;
+
+    // Materials
+    left_red:     Lambertian = make_lambertian(.{1.0, 0.2, 0.2});
+    back_green:   Lambertian = make_lambertian(.{0.2, 1.0, 0.2});
+    right_blue:   Lambertian = make_lambertian(.{0.2, 0.2, 1.0});
+    upper_orange: Lambertian = make_lambertian(.{1.0, 0.5, 0.0});
+    lower_teal:   Lambertian = make_lambertian(.{0.2, 0.8, 0.8});
+
+    // Quads
+    quad_left:  Quad = make_quad(.{-3, -2,  5}, .{0, 0, -4}, .{0, 4,  0}, *left_red);
+    quad_back:  Quad = make_quad(.{-2, -2,  0}, .{4, 0,  0}, .{0, 4,  0}, *back_green);
+    quad_right: Quad = make_quad(.{ 3, -2,  1}, .{0, 0,  4}, .{0, 4,  0}, *right_blue);
+    quad_upper: Quad = make_quad(.{-2,  3,  1}, .{4, 0,  0}, .{0, 0,  4}, *upper_orange);
+    quad_lower: Quad = make_quad(.{-2, -3,  5}, .{4, 0,  0}, .{0, 0, -4}, *lower_teal);
+
+    hittable_list_add(*world, *quad_left);
+    hittable_list_add(*world, *quad_back);
+    hittable_list_add(*world, *quad_right);
+    hittable_list_add(*world, *quad_upper);
+    hittable_list_add(*world, *quad_lower);
+
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 1.0,
+        image_width       = 400,
+        samples_per_pixel = 100,
+        max_depth         = 50,
+        vertical_fov      = 80,
+        look_from         = .{0, 0, 9},
+        look_at           = .{0, 0, 0},
+        view_up           = .{0, 1, 0},
+        defocus_angle     = 0,
+        focus_distance    = 10
+    );
+    camera_render(*camera, *world_bvh);
+}
+
+// Everything the renderer supports in one scene: every material, every texture, stationary and
+// moving spheres, quads, defocus blur and a BVH.
+showcase :: () {
+    // World setup
+    world: Hittable_List;
+
+    // Floor: checker texture on a quad
+    floor_checker: Checker_Texture = make_checker_texture(0.64, Color.{0.2, 0.3, 0.1}, Color.{0.9, 0.9, 0.9});
+    floor_material:     Lambertian = make_lambertian(*floor_checker);
+    floor:                    Quad = make_quad(.{-20, 0, -10}, .{40, 0, 0}, .{0, 0, 40}, *floor_material);
+    hittable_list_add(*world, *floor);
+
+    // Backdrop: image texture on a quad, which shows the quad's (u, v) coordinates
+    poster_texture: Image_Texture = make_image_texture("images/earthmap.jpg");
+    poster_material:   Lambertian = make_lambertian(*poster_texture);
+    poster:                  Quad = make_quad(.{-5, 0.5, -5}, .{10, 0, 0}, .{0, 5, 0}, *poster_material);
+    hittable_list_add(*world, *poster);
+
+    // Side walls: solid color quads
+    wall_red:  Lambertian = make_lambertian(.{0.9, 0.2, 0.2});
+    wall_blue: Lambertian = make_lambertian(.{0.2, 0.3, 0.9});
+    quad_left_wall:  Quad = make_quad(.{-8.5, 0,  8}, .{0, 0, -16}, .{0, 6, 0}, *wall_red);
+    quad_right_wall: Quad = make_quad(.{ 8.5, 0, -8}, .{0, 0,  16}, .{0, 6, 0}, *wall_blue);
+    hittable_list_add(*world, *quad_left_wall);
+    hittable_list_add(*world, *quad_right_wall);
+
+    // Back row, left to right: Perlin noise, image, glass, polished metal, fuzzy metal
+    noise_texture: Noise_Texture = make_noise_texture(4.0);
+    noise_material:   Lambertian = make_lambertian(*noise_texture);
+    sphere_noise:         Sphere = make_sphere(.{-6, 1, 0}, 1, *noise_material);
+    earth_texture: Image_Texture = make_image_texture("images/earthmap.jpg");
+    earth_material:   Lambertian = make_lambertian(*earth_texture);
+    sphere_earth:         Sphere = make_sphere(.{-3, 1, 0}, 1, *earth_material);
+    glass_material:   Dielectric = make_dielectric(1.5);
+    bubble_material:  Dielectric = make_dielectric(1.0 / 1.5);
+    sphere_glass:         Sphere = make_sphere(.{0, 1, 0}, 1, *glass_material);
+    sphere_bubble:        Sphere = make_sphere(.{0, 1, 0}, 0.8, *bubble_material);
+    polished_material:     Metal = make_metal(.{0.8, 0.8, 0.9}, 0.0);
+    sphere_polished:      Sphere = make_sphere(.{3, 1, 0}, 1, *polished_material);
+    fuzzy_material:        Metal = make_metal(.{0.8, 0.6, 0.2}, 0.3);
+    sphere_fuzzy:         Sphere = make_sphere(.{6, 1, 0}, 1, *fuzzy_material);
+
+    hittable_list_add(*world, *sphere_noise);
+    hittable_list_add(*world, *sphere_earth);
+    hittable_list_add(*world, *sphere_glass);
+    hittable_list_add(*world, *sphere_bubble);
+    hittable_list_add(*world, *sphere_polished);
+    hittable_list_add(*world, *sphere_fuzzy);
+
+    // Front row, left to right: checker texture, moving (motion blur), solid color
+    ball_checker: Checker_Texture = make_checker_texture(0.2, Color.{0.1, 0.1, 0.5}, Color.{0.9, 0.9, 0.9});
+    ball_material:     Lambertian = make_lambertian(*ball_checker);
+    sphere_checker:        Sphere = make_sphere(.{-3, 0.6, 3.5}, 0.6, *ball_material);
+    moving_material:   Lambertian = make_lambertian(.{0.9, 0.5, 0.1});
+    sphere_moving:         Sphere = make_sphere(.{0, 0.6, 3.5}, .{0, 1.1, 3.5}, 0.6, *moving_material);
+    solid_material:    Lambertian = make_lambertian(.{0.7, 0.3, 0.5});
+    sphere_solid:          Sphere = make_sphere(.{3, 0.6, 3.5}, 0.6, *solid_material);
+
+    hittable_list_add(*world, *sphere_checker);
+    hittable_list_add(*world, *sphere_moving);
+    hittable_list_add(*world, *sphere_solid);
+
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 16.0 / 9.0,
+        image_width       = 800,
+        samples_per_pixel = 500,
+        max_depth         = 50,
+        vertical_fov      = 35,
+        look_from         = .{0, 3.5, 15},
+        look_at           = .{0, 1, 0},
+        view_up           = .{0, 1, 0},
+        defocus_angle     = 0.3,
+        focus_distance    = 15
     );
     camera_render(*camera, *world_bvh);
 }

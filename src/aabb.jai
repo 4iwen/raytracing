@@ -18,6 +18,9 @@ make_aabb :: (
     aabb.x = x;
     aabb.y = y;
     aabb.z = z;
+
+    pad_to_minimums(*aabb);
+
     return aabb;
 }
 
@@ -31,6 +34,9 @@ make_aabb :: (
     aabb.x = ifx corner_a.x <= corner_b.x then make_interval(corner_a.x, corner_b.x) else make_interval(corner_b.x, corner_a.x);
     aabb.y = ifx corner_a.y <= corner_b.y then make_interval(corner_a.y, corner_b.y) else make_interval(corner_b.y, corner_a.y);
     aabb.z = ifx corner_a.z <= corner_b.z then make_interval(corner_a.z, corner_b.z) else make_interval(corner_b.z, corner_a.z);
+
+    pad_to_minimums(*aabb);
+
     return aabb;
 }
 
@@ -85,4 +91,14 @@ aabb_longest_axis :: (
     } else {
         return ifx interval_size(aabb.y) > interval_size(aabb.z) then 1 else 2;
     }
+}
+
+#scope_file
+
+// Adjust the AABB so that no side is narrower than some delta, padding if necessary.
+pad_to_minimums :: (aabb: *AABB) {
+    delta: float32 = 0.0001;
+    if interval_size(aabb.x) < delta then aabb.x = interval_expand(aabb.x, delta);
+    if interval_size(aabb.y) < delta then aabb.y = interval_expand(aabb.y, delta);
+    if interval_size(aabb.z) < delta then aabb.z = interval_expand(aabb.z, delta);
 }

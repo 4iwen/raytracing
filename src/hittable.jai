@@ -38,6 +38,8 @@ hittable_hit :: (
             did_hit, record = hittable_list_hit(cast(*Hittable_List) hittable, ray, ray_t);
         case Sphere;
             did_hit, record = sphere_hit(cast(*Sphere) hittable, ray, ray_t);
+        case Quad;
+            did_hit, record = quad_hit(cast(*Quad) hittable, ray, ray_t);
         case BVH_Node;
             did_hit, record = bvh_node_hit(cast(*BVH_Node) hittable, ray, ray_t);
         case;

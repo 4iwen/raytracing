@@ -19,11 +19,11 @@ material_scatter :: (
 
     if material.type == {
         case Lambertian;
-            did_scatter, attenuation, scattered = lambertian_scatter(cast(*Lambertian) material, ray_in, record);
+            did_scatter, attenuation, scattered = scatter(cast(*Lambertian) material, ray_in, record);
         case Metal;
-            did_scatter, attenuation, scattered = metal_scatter(cast(*Metal) material, ray_in, record);
+            did_scatter, attenuation, scattered = scatter(cast(*Metal) material, ray_in, record);
         case Dielectric;
-            did_scatter, attenuation, scattered = dielectric_scatter(cast(*Dielectric) material, ray_in, record);
+            did_scatter, attenuation, scattered = scatter(cast(*Dielectric) material, ray_in, record);
         case;
             assert(false, "material_scatter: unknown Material type %", material.type);
     }
@@ -91,7 +91,7 @@ make_dielectric :: (
 
 #scope_file
 
-lambertian_scatter :: (
+scatter :: (
     lambertian: *Lambertian,
     ray_in:      Ray,
     record:      Hit_Record
@@ -108,7 +108,7 @@ lambertian_scatter :: (
     return true, attenuation, scattered;
 }
 
-metal_scatter :: (
+scatter :: (
     metal: *Metal,
     ray_in: Ray,
     record: Hit_Record
@@ -121,7 +121,7 @@ metal_scatter :: (
     return dot(scattered.direction, record.normal) > 0, metal.albedo, scattered;
 }
 
-dielectric_scatter :: (
+scatter :: (
     dielectric: *Dielectric,
     ray_in:      Ray,
     record:      Hit_Record

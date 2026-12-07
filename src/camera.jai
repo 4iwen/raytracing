@@ -17,7 +17,7 @@ Camera :: struct {
     defocus_angle:  float32 = 0;           // Variation angle of rays through each pixel
     focus_distance: float32 = 10;          // Distance from camera look_from point to plane of perfect focus
 
-    // Calculated by camera_initialize, which make_camera calls.
+    // Calculated by initialize, which make_camera calls.
     image_height:            s64; // Rendered image height in pixel count
     pixel_samples_scale: float32; // Color scale factor for a sum of pixel samples
     center:               Point3; // Center of camera
@@ -54,7 +54,7 @@ make_camera :: (
     camera.view_up           = view_up;
     camera.defocus_angle     = defocus_angle;
     camera.focus_distance    = focus_distance;
-    camera_initialize(*camera);
+    initialize(*camera);
     return camera;
 }
 
@@ -70,7 +70,7 @@ camera_render :: (
         for pixel_column: 0..image_width - 1 {
             pixel_color: Color = .{0, 0, 0};
             for sample: 0..samples_per_pixel - 1 {
-                ray: Ray = camera_get_ray(camera, pixel_column, pixel_row);
+                ray: Ray = get_ray(camera, pixel_column, pixel_row);
                 pixel_color += ray_color(ray, max_depth, world);
             }
             write_color(pixel_samples_scale * pixel_color);
@@ -82,7 +82,9 @@ camera_render :: (
 #scope_file
 
 // Calculates everything in the camera that is derived from the configurable properties.
-camera_initialize :: (camera: *Camera) {
+initialize :: (
+    camera: *Camera
+) {
     using camera;
 
     // Calculate the image height based on the image width and the aspect ratio.
@@ -135,7 +137,7 @@ camera_initialize :: (camera: *Camera) {
 
 // Construct a camera ray originating from the defocus disk and directed at randomly
 // sampled point around the pixel location (pixel_column, pixel_row).
-camera_get_ray :: (
+get_ray :: (
     camera:       *Camera,
     pixel_column: s64,
     pixel_row:    s64
@@ -146,7 +148,7 @@ camera_get_ray :: (
     pixel_sample: Point3 = pixel00_location +
                            ((pixel_column + offset.x) * pixel_delta_u) +
                            ((pixel_row + offset.y) * pixel_delta_v);
-    ray_origin:     Point3 = ifx defocus_angle <= 0 then center else camera_sample_defocus_disk(camera);
+    ray_origin:     Point3 = ifx defocus_angle <= 0 then center else sample_defocus_disk(camera);
     ray_direction: Vector3 = pixel_sample - ray_origin;
     ray_time:      float32 = random_get_zero_to_one_open();
 
@@ -163,7 +165,7 @@ sample_square :: () -> Vector3 {
 }
 
 // Returns a random point in the camera defocus disk.
-camera_sample_defocus_disk :: (
+sample_defocus_disk :: (
     camera: *Camera
 ) -> Point3 {
     using camera;
