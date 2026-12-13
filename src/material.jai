@@ -25,7 +25,7 @@ material_scatter :: (
         case Dielectric;
             did_scatter, attenuation, scattered = scatter(cast(*Dielectric) material, ray_in, record);
         case;
-            assert(false, "material_scatter: unknown Material type %", material.type);
+            assert(false, "Unknown Material type %", material.type);
     }
 
     return did_scatter, attenuation, scattered;

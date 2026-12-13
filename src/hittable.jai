@@ -43,7 +43,7 @@ hittable_hit :: (
         case BVH_Node;
             did_hit, record = bvh_node_hit(cast(*BVH_Node) hittable, ray, ray_t);
         case;
-            assert(false, "hittable_hit: unknown Hittable type %", hittable.type);
+            assert(false, "Unknown Hittable type %", hittable.type);
     }
 
     return did_hit, record;

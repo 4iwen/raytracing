@@ -317,7 +317,7 @@ showcase :: () {
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
         image_width       = 800,
-        samples_per_pixel = 500,
+        samples_per_pixel = 100,
         max_depth         = 50,
         vertical_fov      = 35,
         look_from         = .{0, 3.5, 15},

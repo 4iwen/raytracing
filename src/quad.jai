@@ -24,6 +24,7 @@ make_quad :: (
     quad.material = material;
 
     cross_product: Vector3 = cross(quad.edge_u, quad.edge_v);
+    assert(length_squared(cross_product) > 0, "edge_u and edge_v must not be parallel");
     quad.normal            = normalize(cross_product);
     quad.plane_offset      = dot(quad.normal, quad.corner);
     quad.scaled_normal     = cross_product / dot(cross_product, cross_product);
@@ -65,7 +66,8 @@ quad_hit :: (
 
     // Ray hits the 2D shape; set the rest of the hit record and return true.
     record.t        = t;
-    record.position = intersection;
+    // Rebuilt from the plane coordinates so the point lies exactly on the quad's plane.
+    record.position = quad.corner + alpha * quad.edge_u + beta * quad.edge_v;
     record.material = quad.material;
     set_face_normal(*record, ray, quad.normal);
 

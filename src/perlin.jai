@@ -90,23 +90,6 @@ permute :: (permutation: [] s64) {
     }
 }
 
-trilinear_interpolation :: (
-    corners: [2][2][2] float32,
-    u:                 float32,
-    v:                 float32,
-    w:                 float32
-) -> float32 {
-    edge_00: float32 = lerp(corners[0][0][0], corners[1][0][0], u);
-    edge_10: float32 = lerp(corners[0][1][0], corners[1][1][0], u);
-    edge_01: float32 = lerp(corners[0][0][1], corners[1][0][1], u);
-    edge_11: float32 = lerp(corners[0][1][1], corners[1][1][1], u);
-
-    face_0: float32 = lerp(edge_00, edge_10, v);
-    face_1: float32 = lerp(edge_01, edge_11, v);
-
-    return lerp(face_0, face_1, w);
-}
-
 perlin_interpolation :: (
     corners: [2][2][2] Vector3,
     u:                 float32,

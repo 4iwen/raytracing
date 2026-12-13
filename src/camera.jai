@@ -105,6 +105,7 @@ initialize :: (
 
     // Calculate the u, v, w unit basis vectors for the camera coordinate frame.
     frame_w = normalize(look_from - look_at);
+    assert(length_squared(cross(view_up, frame_w)) > 0, "view_up must not be parallel to the view direction");
     frame_u = normalize(cross(view_up, frame_w));
     frame_v = cross(frame_w, frame_u);
 

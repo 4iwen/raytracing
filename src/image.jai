@@ -22,7 +22,7 @@ make_image :: (
     components_in_file: s32; // Original components per pixel, not needed
 
     stb_pixels := stbi_loadf(temp_c_string(filename), *loaded_width, *loaded_height, *components_in_file, IMAGE_COMPONENTS_PER_PIXEL);
-    assert(stb_pixels != null, "make_image: Could not load image file '%': %", filename, to_string(stbi_failure_reason()));
+    assert(stb_pixels != null, "Could not load image file '%': %", filename, to_string(stbi_failure_reason()));
 
     image.width  = loaded_width;
     image.height = loaded_height;

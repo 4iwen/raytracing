@@ -24,7 +24,7 @@ texture_get_value :: (
         case Noise_Texture;
             return get_value(cast(*Noise_Texture) texture, uv, position);
         case;
-            assert(false, "texture_get_value: unknown Texture type %", texture.type);
+            assert(false, "Unknown Texture type %", texture.type);
     }
 
     return Color.{0, 0, 0};
