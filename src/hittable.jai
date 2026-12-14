@@ -40,6 +40,12 @@ hittable_hit :: (
             did_hit, record = sphere_hit(cast(*Sphere) hittable, ray, ray_t);
         case Quad;
             did_hit, record = quad_hit(cast(*Quad) hittable, ray, ray_t);
+        case Triangle;
+            did_hit, record = triangle_hit(cast(*Triangle) hittable, ray, ray_t);
+        case Ellipse;
+            did_hit, record = ellipse_hit(cast(*Ellipse) hittable, ray, ray_t);
+        case Annulus;
+            did_hit, record = annulus_hit(cast(*Annulus) hittable, ray, ray_t);
         case BVH_Node;
             did_hit, record = bvh_node_hit(cast(*BVH_Node) hittable, ray, ray_t);
         case;

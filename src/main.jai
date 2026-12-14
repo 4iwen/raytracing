@@ -6,7 +6,11 @@
 #load "utilities.jai";
 #load "hittable.jai";
 #load "sphere.jai";
+#load "planar_primitive.jai";
 #load "quad.jai";
+#load "triangle.jai";
+#load "ellipse.jai";
+#load "annulus.jai";
 #load "hittable_list.jai";
 #load "bvh.jai";
 #load "camera.jai";
@@ -249,7 +253,7 @@ quads :: () {
 }
 
 // Everything the renderer supports in one scene: every material, every texture, stationary and
-// moving spheres, quads, defocus blur and a BVH.
+// moving spheres, quads, triangles, ellipses, rings, defocus blur and a BVH.
 showcase :: () {
     // World setup
     world: Hittable_List;
@@ -309,6 +313,18 @@ showcase :: () {
     hittable_list_add(*world, *sphere_checker);
     hittable_list_add(*world, *sphere_moving);
     hittable_list_add(*world, *sphere_solid);
+
+    // Flat shapes lying on the floor, left to right: triangle, ellipse, ring
+    triangle_material: Lambertian = make_lambertian(.{0.9, 0.7, 0.1});
+    ellipse_material:  Lambertian = make_lambertian(.{0.1, 0.7, 0.7});
+    ring_material:     Lambertian = make_lambertian(.{0.5, 0.2, 0.7});
+    triangle_shape:      Triangle = make_triangle(.{-4.5, 0.01, 7}, .{2.2, 0, 0}, .{1.1, 0, -2.2}, *triangle_material);
+    ellipse_shape:        Ellipse = make_ellipse(.{0, 0.01, 6}, .{1.5, 0, 0}, .{0, 0, -1}, *ellipse_material);
+    ring_shape:           Annulus = make_annulus(.{3.2, 0.01, 6}, .{1.2, 0, 0}, .{0, 0, -1.2}, 0.5, *ring_material);
+
+    hittable_list_add(*world, *triangle_shape);
+    hittable_list_add(*world, *ellipse_shape);
+    hittable_list_add(*world, *ring_shape);
 
     // Bounding volume hierarchy over the whole world
     world_bvh: BVH_Node = make_bvh_node(world);
