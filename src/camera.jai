@@ -3,6 +3,7 @@
 #import "Random";
 
 #load "material.jai";
+#load "framebuffer.jai";
 
 Camera :: struct {
     // Configurable properties.
@@ -58,25 +59,22 @@ make_camera :: (
     return camera;
 }
 
-camera_render :: (
-    camera: *Camera,
-    world:  *Hittable
+// Adds one more sample to every pixel of the framebuffer, which must have the size of the camera image.
+camera_render_pass :: (
+    camera:      *Camera,
+    world:       *Hittable,
+    framebuffer: *Framebuffer
 ) {
     using camera;
 
-    print("P3\n% %\n255\n", image_width, image_height);
     for pixel_row: 0..image_height - 1 {
-        print("\rScanlines remaining: % ", image_height - pixel_row, to_standard_error = true);
         for pixel_column: 0..image_width - 1 {
-            pixel_color: Color = .{0, 0, 0};
-            for sample: 0..samples_per_pixel - 1 {
-                ray: Ray = get_ray(camera, pixel_column, pixel_row);
-                pixel_color += ray_color(ray, max_depth, world);
-            }
-            write_color(pixel_samples_scale * pixel_color);
+            ray: Ray = get_ray(camera, pixel_column, pixel_row);
+            framebuffer.color_sums[pixel_row * image_width + pixel_column] += ray_color(ray, max_depth, world);
         }
     }
-    print("\rDone.                 \n", to_standard_error = true);
+
+    framebuffer.sample_count += 1;
 }
 
 #scope_file

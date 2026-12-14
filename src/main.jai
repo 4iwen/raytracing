@@ -14,6 +14,7 @@
 #load "hittable_list.jai";
 #load "bvh.jai";
 #load "camera.jai";
+#load "viewer.jai";
 
 main :: () {
     // Everything allocated while rendering comes from this pool, which is released once at the end.
@@ -110,7 +111,7 @@ bouncing_spheres :: () {
         defocus_angle     = 0.6,
         focus_distance    = 10.0
     );
-    camera_render(*camera, *world_bvh);
+    run_viewer(*camera, *world_bvh);
 }
 
 checkered_spheres :: () {
@@ -146,7 +147,7 @@ checkered_spheres :: () {
         defocus_angle     = 0,
         focus_distance    = 10.0
     );
-    camera_render(*camera, *world_bvh);
+    run_viewer(*camera, *world_bvh);
 }
 
 earth :: () {
@@ -175,7 +176,7 @@ earth :: () {
         defocus_angle     = 0,
         focus_distance    = 10.0
     );
-    camera_render(*camera, *world_bvh);
+    run_viewer(*camera, *world_bvh);
 }
 
 perlin_spheres :: () {
@@ -206,7 +207,7 @@ perlin_spheres :: () {
         defocus_angle     = 0,
         focus_distance    = 10
     );
-    camera_render(*camera, *world_bvh);
+    run_viewer(*camera, *world_bvh);
 }
 
 quads :: () {
@@ -249,7 +250,7 @@ quads :: () {
         defocus_angle     = 0,
         focus_distance    = 10
     );
-    camera_render(*camera, *world_bvh);
+    run_viewer(*camera, *world_bvh);
 }
 
 // Everything the renderer supports in one scene: every material, every texture, stationary and
@@ -342,5 +343,5 @@ showcase :: () {
         defocus_angle     = 0.3,
         focus_distance    = 15
     );
-    camera_render(*camera, *world_bvh);
+    run_viewer(*camera, *world_bvh);
 }

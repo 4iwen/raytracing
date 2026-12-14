@@ -3,7 +3,8 @@
 
 Color :: Vector3;
 
-write_color :: (pixel_color: Color) {
+// Converts a linear color to gamma corrected byte values in the range [0, 255].
+color_to_bytes :: (pixel_color: Color) -> s64, s64, s64 {
     red:   float32 = pixel_color.x;
     green: float32 = pixel_color.y;
     blue:  float32 = pixel_color.z;
@@ -19,8 +20,7 @@ write_color :: (pixel_color: Color) {
     green_byte:     s64 = cast(s64) (256 * interval_clamp(intensity, green));
     blue_byte:      s64 = cast(s64) (256 * interval_clamp(intensity, blue));
 
-    // Write out the pixel color components.
-    print("% % %\n", red_byte, green_byte, blue_byte);
+    return red_byte, green_byte, blue_byte;
 }
 
 #scope_file
