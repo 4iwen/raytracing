@@ -1,6 +1,9 @@
 #import "Basic";
 #import "Math";
+#import "String";
+#import "System";
 #import "Thread";
+#import "stb_image_write";
 Simp  :: #import "Simp";
 Input :: #import "Input";
 #import "Window_Creation";
@@ -30,6 +33,7 @@ run_viewer :: (
 
     image_texture:      Simp.Texture;
     has_loaded_picture: bool;
+    has_saved_picture:  bool;
 
     quit := false;
     while !quit {
@@ -54,7 +58,14 @@ run_viewer :: (
             Simp.texture_load_from_bitmap(*image_texture, *viewer.bitmap);
             has_loaded_picture = true;
         }
+        is_finished := viewer.is_finished;
         unlock(*viewer.bitmap_lock);
+
+        // Save the picture once, when every sample has been taken.
+        if is_finished && !has_saved_picture {
+            save_picture(*viewer);
+            has_saved_picture = true;
+        }
 
         Simp.clear_render_target(0.1, 0.1, 0.1, 1);
         if has_loaded_picture {
@@ -87,8 +98,9 @@ Viewer :: struct {
     world:      *Hittable;
     framebuffer: Framebuffer;
     bitmap:      Simp.Bitmap; // What the window shows, converted from the framebuffer after every pass
-    bitmap_lock: Mutex;       // Guards bitmap and has_picture
+    bitmap_lock: Mutex;       // Guards bitmap, has_picture and is_finished
     has_picture: bool;
+    is_finished: bool;        // Every sample has been taken
     should_stop: bool;
 }
 
@@ -106,7 +118,32 @@ render_thread_proc :: (
         unlock(*viewer.bitmap_lock);
     }
 
+    if viewer.framebuffer.sample_count >= viewer.camera.samples_per_pixel {
+        lock(*viewer.bitmap_lock);
+        viewer.is_finished = true;
+        unlock(*viewer.bitmap_lock);
+    }
+
     return 0;
+}
+
+// Writes the finished image as a PNG next to the executable.
+save_picture :: (
+    viewer: *Viewer
+) {
+    width:  s32 = viewer.bitmap.width;
+    height: s32 = viewer.bitmap.height;
+
+    rgb_bytes := NewArray(width * height * 3, u8);
+    for pixel: 0..width * height - 1 {
+        rgb_bytes[pixel * 3 + 0] = viewer.bitmap.data[pixel * 4 + 2];
+        rgb_bytes[pixel * 3 + 1] = viewer.bitmap.data[pixel * 4 + 1];
+        rgb_bytes[pixel * 3 + 2] = viewer.bitmap.data[pixel * 4 + 0];
+    }
+
+    file_name := tprint("%raytracing_%_samples.png", path_strip_filename(get_path_of_running_executable()), viewer.framebuffer.sample_count);
+    stbi_write_png(temp_c_string(file_name), width, height, 3, rgb_bytes.data, width * 3);
+    print("Saved %\n", file_name);
 }
 
 // Averages the samples collected so far into the bytes of the bitmap.
