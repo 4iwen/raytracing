@@ -13,7 +13,7 @@ Following the books and tutorials from:
 
 ## Rendering
 
-To produce a PPM image:
+To open the live render window:
 ```
-jai first.jai && ./bin/raytracing > bin/image.ppm
+jai first.jai && ./bin/raytracing
 ```

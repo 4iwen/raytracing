@@ -11,6 +11,7 @@ Camera :: struct {
     image_width:        s64 = 100;         // Rendered image width in pixel count
     samples_per_pixel:  s64 = 10;          // Count of random samples for each pixel
     max_depth:          s64 = 10;          // Maximum number of ray bounces into scene
+    background_color: Color = .{0, 0, 0};  // Scene background color
     vertical_fov:   float32 = 90;          // Vertical view angle (field of view)
     look_from:       Point3 = .{0, 0, 0};  // Point camera is looking from
     look_at:         Point3 = .{0, 0, -1}; // Point camera is looking at
@@ -37,6 +38,7 @@ make_camera :: (
     image_width:        s64,
     samples_per_pixel:  s64,
     max_depth:          s64,
+    background_color: Color,
     vertical_fov:   float32,
     look_from:       Point3,
     look_at:         Point3,
@@ -49,6 +51,7 @@ make_camera :: (
     camera.image_width       = image_width;
     camera.samples_per_pixel = samples_per_pixel;
     camera.max_depth         = max_depth;
+    camera.background_color  = background_color;
     camera.vertical_fov      = vertical_fov;
     camera.look_from         = look_from;
     camera.look_at           = look_at;
@@ -70,7 +73,9 @@ camera_render_pass :: (
     for pixel_row: 0..image_height - 1 {
         for pixel_column: 0..image_width - 1 {
             ray: Ray = get_ray(camera, pixel_column, pixel_row);
-            framebuffer.color_sums[pixel_row * image_width + pixel_column] += ray_color(ray, max_depth, world);
+            framebuffer.color_sums[
+                pixel_row * image_width + pixel_column
+            ] += ray_color(ray, max_depth, world, background_color);
         }
     }
 
@@ -174,9 +179,10 @@ sample_defocus_disk :: (
 }
 
 ray_color :: (
-    ray:    Ray,
-    depth:  s64,
-    world: *Hittable
+    ray:               Ray,
+    depth:             s64,
+    world:            *Hittable,
+    background_color:  Color
 ) -> Color {
     // If we've exceeded the ray bounce limit, no more light is gathered.
     if depth <= 0 {
@@ -184,19 +190,20 @@ ray_color :: (
     }
 
     did_hit, record := hittable_hit(world, ray, make_interval(0.001, FLOAT32_INFINITY));
-    if did_hit {
-        did_scatter, attenuation, scattered := material_scatter(record.material, ray, record);
-        if did_scatter {
-            return attenuation * ray_color(scattered, depth - 1, world);
-        }
 
-        return Color.{0, 0, 0};
+    // If the ray hits nothing, return the background color.
+    if !did_hit {
+        return background_color;
     }
 
-    // "sky color"
-    unit_direction: Vector3 = normalize(ray.direction);
-    sky_blend:      float32 = (unit_direction.y + 1.0) / 2;
-    blue:             Color = .{0.5, 0.7, 1.0};
-    white:            Color = .{1.0, 1.0, 1.0};
-    return lerp(white, blue, sky_blend);
+    color_from_emission: Color = material_emit(record.material, record.uv, record.position);
+
+    did_scatter, attenuation, scattered := material_scatter(record.material, ray, record);
+    if !did_scatter {
+        return color_from_emission;
+    }
+
+    color_from_scatter: Color = attenuation * ray_color(scattered, depth - 1, world, background_color);
+
+    return color_from_emission + color_from_scatter;
 }

@@ -28,7 +28,8 @@ run_viewer :: (
     render_thread.data = *viewer;
     thread_start(*render_thread);
 
-    image_texture: Simp.Texture;
+    image_texture:      Simp.Texture;
+    has_loaded_picture: bool;
 
     quit := false;
     while !quit {
@@ -49,11 +50,14 @@ run_viewer :: (
 
         // Copy the latest picture to the graphics card.
         lock(*viewer.bitmap_lock);
-        if viewer.has_picture then Simp.texture_load_from_bitmap(*image_texture, *viewer.bitmap);
+        if viewer.has_picture {
+            Simp.texture_load_from_bitmap(*image_texture, *viewer.bitmap);
+            has_loaded_picture = true;
+        }
         unlock(*viewer.bitmap_lock);
 
         Simp.clear_render_target(0.1, 0.1, 0.1, 1);
-        if image_texture.width > 0 {
+        if has_loaded_picture {
             Simp.set_shader_for_images(*image_texture);
             Simp.immediate_begin();
             Simp.immediate_quad(

@@ -24,11 +24,34 @@ material_scatter :: (
             did_scatter, attenuation, scattered = scatter(cast(*Metal) material, ray_in, record);
         case Dielectric;
             did_scatter, attenuation, scattered = scatter(cast(*Dielectric) material, ray_in, record);
+        case Diffuse_Light;
+            // Does not scatter.
         case;
             assert(false, "Unknown Material type %", material.type);
     }
 
     return did_scatter, attenuation, scattered;
+}
+
+material_emit :: (
+    material: *Material,
+    uv:        Vector2,
+    position:  Point3
+) -> Color {
+    if material.type == {
+        case Lambertian;
+            // Does not emit.
+        case Metal;
+            // Does not emit.
+        case Dielectric;
+            // Does not emit.
+        case Diffuse_Light;
+            return emit(cast(*Diffuse_Light) material, uv, position);
+        case;
+            assert(false, "Unknown Material type %", material.type);
+    }
+
+    return Color.{0, 0, 0};
 }
 
 Lambertian :: struct {
@@ -89,7 +112,38 @@ make_dielectric :: (
     return dielectric;
 }
 
+Diffuse_Light :: struct {
+    #as using base: Material;
+    base.type = Diffuse_Light;
+
+    texture: *Texture;
+}
+
+make_diffuse_light :: (
+    emit: Color
+) -> Diffuse_Light {
+    texture  := New(Solid_Color_Texture);
+    texture.* = make_solid_color_texture(emit);
+    return make_diffuse_light(texture);
+}
+
+make_diffuse_light :: (
+    texture: *Texture
+) -> Diffuse_Light {
+    diffuse_light: Diffuse_Light;
+    diffuse_light.texture = texture;
+    return diffuse_light;
+}
+
 #scope_file
+
+emit :: (
+    diffuse_light: *Diffuse_Light,
+    uv:             Vector2,
+    position:       Point3
+) -> Color {
+    return texture_get_value(diffuse_light.texture, uv, position);
+}
 
 scatter :: (
     lambertian: *Lambertian,

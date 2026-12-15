@@ -27,6 +27,8 @@ main :: () {
     // earth();
     // perlin_spheres();
     // quads();
+    // simple_light();
+    // cornell_box();
     showcase();
 }
 
@@ -104,6 +106,7 @@ bouncing_spheres :: () {
         image_width       = 400,
         samples_per_pixel = 100,
         max_depth         = 50,
+        background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
         look_at           = .{0, 0, 0},
@@ -140,6 +143,7 @@ checkered_spheres :: () {
         image_width       = 400,
         samples_per_pixel = 100,
         max_depth         = 50,
+        background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
         look_at           = .{0, 0, 0},
@@ -169,6 +173,7 @@ earth :: () {
         image_width       = 512,
         samples_per_pixel = 100,
         max_depth         = 50,
+        background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{0, 0, 12},
         look_at           = .{0, 0, 0},
@@ -200,6 +205,7 @@ perlin_spheres :: () {
         image_width       = 400,
         samples_per_pixel = 100,
         max_depth         = 50,
+        background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
         look_at           = .{0,  0, 0},
@@ -243,6 +249,7 @@ quads :: () {
         image_width       = 400,
         samples_per_pixel = 100,
         max_depth         = 50,
+        background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 80,
         look_from         = .{0, 0, 9},
         look_at           = .{0, 0, 0},
@@ -253,8 +260,91 @@ quads :: () {
     run_viewer(*camera, *world_bvh);
 }
 
+simple_light :: () {
+    // World setup
+    world: Hittable_List;
+
+    perlin_texture: Noise_Texture = make_noise_texture(4.0);
+    perlin_surface:    Lambertian = make_lambertian(*perlin_texture);
+    sphere_1:              Sphere = make_sphere(.{0, -1000, 0}, 1000, *perlin_surface);
+    sphere_2:              Sphere = make_sphere(.{0, 2, 0}, 2, *perlin_surface);
+
+    light_material: Diffuse_Light = make_diffuse_light(.{4, 4, 4});
+    light_sphere:          Sphere = make_sphere(.{0, 7, 0}, 2, *light_material);
+    light_quad:              Quad = make_quad(.{3, 1, -2}, .{2, 0, 0}, .{0, 2, 0}, *light_material);
+
+    hittable_list_add(*world, *sphere_1);
+    hittable_list_add(*world, *sphere_2);
+    hittable_list_add(*world, *light_sphere);
+    hittable_list_add(*world, *light_quad);
+
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 16.0 / 9.0,
+        image_width       = 400,
+        samples_per_pixel = 10000,
+        max_depth         = 50,
+        background_color  = .{0, 0, 0},
+        vertical_fov      = 20,
+        look_from         = .{26, 3, 6},
+        look_at           = .{0,  2, 0},
+        view_up           = .{0,  1, 0},
+        defocus_angle     = 0,
+        focus_distance    = 10
+    );
+    run_viewer(*camera, *world_bvh);
+}
+
+cornell_box :: () {
+    // World setup
+    world: Hittable_List;
+
+    // Materials
+    red:      Lambertian = make_lambertian(.{0.65, 0.05, 0.05});
+    white:    Lambertian = make_lambertian(.{0.73, 0.73, 0.73});
+    green:    Lambertian = make_lambertian(.{0.12, 0.45, 0.15});
+    light: Diffuse_Light = make_diffuse_light(.{15, 15, 15});
+
+    // The five walls and the light
+    quad_green:   Quad = make_quad(.{555, 0, 0}, .{0, 555, 0}, .{0, 0, 555}, *green);
+    quad_red:     Quad = make_quad(.{0, 0, 0}, .{0, 555, 0}, .{0, 0, 555}, *red);
+    quad_light:   Quad = make_quad(.{343, 554, 332}, .{-130, 0, 0}, .{0, 0, -105}, *light);
+    quad_floor:   Quad = make_quad(.{0, 0, 0}, .{555, 0, 0}, .{0, 0, 555}, *white);
+    quad_ceiling: Quad = make_quad(.{555, 555, 555}, .{-555, 0, 0}, .{0, 0, -555}, *white);
+    quad_back:    Quad = make_quad(.{0, 0, 555}, .{555, 0, 0}, .{0, 555, 0}, *white);
+
+    hittable_list_add(*world, *quad_green);
+    hittable_list_add(*world, *quad_red);
+    hittable_list_add(*world, *quad_light);
+    hittable_list_add(*world, *quad_floor);
+    hittable_list_add(*world, *quad_ceiling);
+    hittable_list_add(*world, *quad_back);
+
+    // Bounding volume hierarchy over the whole world
+    world_bvh: BVH_Node = make_bvh_node(world);
+
+    // Rendering
+    camera: Camera = make_camera(
+        aspect_ratio      = 1.0,
+        image_width       = 600,
+        samples_per_pixel = 200,
+        max_depth         = 50,
+        background_color  = .{0, 0, 0},
+        vertical_fov      = 40,
+        look_from         = .{278, 278, -800},
+        look_at           = .{278, 278, 0},
+        view_up           = .{0, 1, 0},
+        defocus_angle     = 0,
+        focus_distance    = 10
+    );
+    run_viewer(*camera, *world_bvh);
+}
+
 // Everything the renderer supports in one scene: every material, every texture, stationary and
-// moving spheres, quads, triangles, ellipses, rings, defocus blur and a BVH.
+// moving spheres, quads, triangles, ellipses, rings, lights, defocus blur and a BVH.
 showcase :: () {
     // World setup
     world: Hittable_List;
@@ -278,6 +368,12 @@ showcase :: () {
     quad_right_wall: Quad = make_quad(.{ 8.5, 0, -8}, .{0, 0,  16}, .{0, 6, 0}, *wall_blue);
     hittable_list_add(*world, *quad_left_wall);
     hittable_list_add(*world, *quad_right_wall);
+
+    // Emissive painting on the right wall
+    painting_texture:  Image_Texture = make_image_texture("images/starry_night.jpg");
+    painting_material: Diffuse_Light = make_diffuse_light(*painting_texture);
+    painting:                   Quad = make_quad(.{8.45, 1.0, -4.5}, .{0, 0, 5.4}, .{0, 4.3, 0}, *painting_material);
+    hittable_list_add(*world, *painting);
 
     // Back row, left to right: Perlin noise, image, glass, polished metal, fuzzy metal
     noise_texture: Noise_Texture = make_noise_texture(4.0);
@@ -327,6 +423,15 @@ showcase :: () {
     hittable_list_add(*world, *ellipse_shape);
     hittable_list_add(*world, *ring_shape);
 
+    // Two glowing balls ending the front row on both sides
+    light_material_red:  Diffuse_Light = make_diffuse_light(.{5, 0, 0});
+    light_material_blue: Diffuse_Light = make_diffuse_light(.{0, 0, 5});
+    sphere_light_left:          Sphere = make_sphere(.{-6, 0.6, 3.5}, 0.6, *light_material_red);
+    sphere_light_right:         Sphere = make_sphere(.{ 6, 0.6, 3.5}, 0.6, *light_material_blue);
+
+    hittable_list_add(*world, *sphere_light_left);
+    hittable_list_add(*world, *sphere_light_right);
+
     // Bounding volume hierarchy over the whole world
     world_bvh: BVH_Node = make_bvh_node(world);
 
@@ -336,8 +441,9 @@ showcase :: () {
         image_width       = 800,
         samples_per_pixel = 100,
         max_depth         = 50,
+        background_color  = .{0.1, 0.1, 0.1},
         vertical_fov      = 35,
-        look_from         = .{0, 3.5, 15},
+        look_from         = .{0, 3.5, 16},
         look_at           = .{0, 1, 0},
         view_up           = .{0, 1, 0},
         defocus_angle     = 0.3,
