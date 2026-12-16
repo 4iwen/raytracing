@@ -35,6 +35,11 @@ run_viewer :: (
     image_texture:      Simp.Texture;
     has_loaded_picture: bool;
     has_saved_picture:  bool;
+    samples_in_picture: s64;
+    saved_file_name:    string;
+
+    FONT_SIZE :: 32;
+    font := Simp.get_font_at_size("fonts", "ProggyForever-Regular.ttf", FONT_SIZE);
 
     quit := false;
     while !quit {
@@ -64,13 +69,14 @@ run_viewer :: (
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             }
             has_loaded_picture = true;
+            samples_in_picture = viewer.samples_in_picture;
         }
         is_finished := viewer.is_finished;
         unlock(*viewer.bitmap_lock);
 
         // Save the picture once, when every sample has been taken.
         if is_finished && !has_saved_picture {
-            save_picture(*viewer);
+            saved_file_name   = save_picture(*viewer);
             has_saved_picture = true;
         }
 
@@ -85,6 +91,19 @@ run_viewer :: (
                 .{0, cast(float32) window_height}
             );
         }
+        Simp.immediate_flush();
+
+        // Sample progress text, and once the picture is saved, where it went
+        if font && has_loaded_picture {
+            push_allocator(context.default_allocator);
+
+            line_height: s64 = font.character_height + 4;
+            draw_text_with_shadow(font, 10, 10 + font.character_height, tprint("Samples % / %", samples_in_picture, camera.samples_per_pixel));
+            if has_saved_picture {
+                draw_text_with_shadow(font, 10, 10 + font.character_height + line_height, tprint("Saved to %", saved_file_name));
+            }
+        }
+
         Simp.immediate_flush();
         Simp.swap_buffers(window);
 
@@ -108,6 +127,7 @@ Viewer :: struct {
     bitmap_lock: Mutex;       // Guards bitmap, has_picture and is_finished
     has_picture: bool;
     is_finished: bool;        // Every sample has been taken
+    samples_in_picture: s64;  // How many samples the bitmap averages
     should_stop: bool;
 }
 
@@ -121,7 +141,8 @@ render_thread_proc :: (
 
         lock(*viewer.bitmap_lock);
         update_bitmap(viewer);
-        viewer.has_picture = true;
+        viewer.has_picture        = true;
+        viewer.samples_in_picture = viewer.framebuffer.sample_count;
         unlock(*viewer.bitmap_lock);
     }
 
@@ -134,10 +155,21 @@ render_thread_proc :: (
     return 0;
 }
 
-// Writes the finished image as a PNG next to the executable.
+// White text with a dark shadow, so it stays readable.
+draw_text_with_shadow :: (
+    font: *Simp.Dynamic_Font,
+    x:     s64,
+    y:     s64,
+    text:  string
+) {
+    Simp.draw_text(font, x + 1, y + 1, text, .{0, 0, 0, 1});
+    Simp.draw_text(font, x,     y,     text, .{1, 1, 1, 1});
+}
+
+// Writes the finished image as a PNG next to the executable and returns its file name.
 save_picture :: (
     viewer: *Viewer
-) {
+) -> string {
     width:  s32 = viewer.bitmap.width;
     height: s32 = viewer.bitmap.height;
 
@@ -148,9 +180,12 @@ save_picture :: (
         rgb_bytes[pixel * 3 + 2] = viewer.bitmap.data[pixel * 4 + 0];
     }
 
-    file_name := tprint("%raytracing_%_samples.png", path_strip_filename(get_path_of_running_executable()), viewer.framebuffer.sample_count);
-    stbi_write_png(temp_c_string(file_name), width, height, 3, rgb_bytes.data, width * 3);
-    print("Saved %\n", file_name);
+    file_name := tprint("raytracing_%_samples.png", viewer.framebuffer.sample_count);
+    file_path := tprint("%%", path_strip_filename(get_path_of_running_executable()), file_name);
+    stbi_write_png(temp_c_string(file_path), width, height, 3, rgb_bytes.data, width * 3);
+    print("Saved %\n", file_path);
+
+    return copy_string(file_name);
 }
 
 // Averages the samples collected so far into the bytes of the bitmap.
