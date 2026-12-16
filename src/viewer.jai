@@ -1,4 +1,5 @@
 #import "Basic";
+#import "GL";
 #import "Math";
 #import "String";
 #import "System";
@@ -56,6 +57,12 @@ run_viewer :: (
         lock(*viewer.bitmap_lock);
         if viewer.has_picture {
             Simp.texture_load_from_bitmap(*image_texture, *viewer.bitmap);
+
+            if !has_loaded_picture {
+                glBindTexture(GL_TEXTURE_2D, image_texture.gl_handle);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            }
             has_loaded_picture = true;
         }
         is_finished := viewer.is_finished;
