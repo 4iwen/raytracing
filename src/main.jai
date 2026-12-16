@@ -1,7 +1,10 @@
 #import "Basic";
+#import "Command_Line";
+#import "File";
 #import "Flat_Pool";
 #import "Math";
 #import "Random";
+#import "System";
 
 #load "utilities.jai";
 #load "hittable.jai";
@@ -16,7 +19,18 @@
 #load "camera.jai";
 #load "viewer.jai";
 
+Arguments :: struct {
+    threads: s64; // How many threads render the picture, the default is all the logical cores
+}
+
 main :: () {
+    // Relative paths such as images/ start from the project folder, wherever the program is run from.
+    set_working_directory(tprint("%../", path_strip_filename(get_path_of_running_executable())));
+
+    success, arguments, is_set := parse_arguments(Arguments);
+    if !success then return;
+    render_thread_count = ifx is_set.threads then max(1, arguments.threads) else get_number_of_processors(.ALL_LOGICAL);
+
     // Everything allocated while rendering comes from this pool, which is released once at the end.
     pool: Flat_Pool;
     defer fini(*pool);
@@ -356,8 +370,8 @@ showcase :: () {
     hittable_list_add(*world, *floor);
 
     // Backdrop: image texture on a quad, which shows the quad's (u, v) coordinates
-    poster_texture: Image_Texture = make_image_texture("images/earthmap.jpg");
-    poster_material:   Lambertian = make_lambertian(*poster_texture);
+    earth_texture: Image_Texture = make_image_texture("images/earthmap.jpg");
+    poster_material:  Lambertian = make_lambertian(*earth_texture);
     poster:                  Quad = make_quad(.{-5, 0.5, -5}, .{10, 0, 0}, .{0, 5, 0}, *poster_material);
     hittable_list_add(*world, *poster);
 
@@ -379,7 +393,6 @@ showcase :: () {
     noise_texture: Noise_Texture = make_noise_texture(4.0);
     noise_material:   Lambertian = make_lambertian(*noise_texture);
     sphere_noise:         Sphere = make_sphere(.{-6, 1, 0}, 1, *noise_material);
-    earth_texture: Image_Texture = make_image_texture("images/earthmap.jpg");
     earth_material:   Lambertian = make_lambertian(*earth_texture);
     sphere_earth:         Sphere = make_sphere(.{-3, 1, 0}, 1, *earth_material);
     glass_material:   Dielectric = make_dielectric(1.5);
@@ -438,8 +451,8 @@ showcase :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 800,
-        samples_per_pixel = 100,
+        image_width       = 1920,
+        samples_per_pixel = 1000,
         max_depth         = 50,
         background_color  = .{0.1, 0.1, 0.1},
         vertical_fov      = 35,

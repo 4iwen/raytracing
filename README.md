@@ -9,11 +9,15 @@ Following the books and tutorials from:
 
 ## Building
 
-`jai first.jai` builds the executable into `bin/`.
+`jai first.jai` builds the executable into `bin/` as an optimized build.
+`jai first.jai - debug` builds the executable into `bin/` as a debug build.
 
 ## Rendering
 
 To open the live render window:
 ```
-jai first.jai && ./bin/raytracing
+./bin/raytracing
+
+# Specify number of threads to use while rendering.
+./bin/raytracing -threads 4
 ```

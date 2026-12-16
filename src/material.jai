@@ -91,7 +91,7 @@ make_metal :: (
 ) -> Metal {
     metal: Metal;
     metal.albedo = albedo;
-    metal.fuzz   = ifx fuzz < 1 then fuzz else 1;
+    metal.fuzz   = min(fuzz, 1);
     return metal;
 }
 

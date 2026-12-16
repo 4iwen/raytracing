@@ -42,9 +42,9 @@ perlin_noise_get_noise :: (
         for dj: 0..1 {
             for dk: 0..1 {
                 corners[di][dj][dk] = random_vector[
-                    permutation_x[(i + di) & 255] ^
-                    permutation_y[(j + dj) & 255] ^
-                    permutation_z[(k + dk) & 255]
+                    permutation_x[(i + di) & (POINT_COUNT - 1)] ^
+                    permutation_y[(j + dj) & (POINT_COUNT - 1)] ^
+                    permutation_z[(k + dk) & (POINT_COUNT - 1)]
                 ];
             }
         }

@@ -149,9 +149,8 @@ get_value :: (
     position:       Point3
 ) -> Color {
     // Clamp input texture coordinates to [0, 1] x [1, 0].
-    unit_interval: Interval = make_interval(0, 1);
-    u: float32 = interval_clamp(unit_interval, uv.x);
-    v: float32 = 1.0 - interval_clamp(unit_interval, uv.y); // Flip V to image coordinates
+    u: float32 = saturate(uv.x);
+    v: float32 = 1.0 - saturate(uv.y); // Flip V to image coordinates
 
     pixel_column: s64 = cast(s64) (u * image_texture.image.width);
     pixel_row:    s64 = cast(s64) (v * image_texture.image.height);

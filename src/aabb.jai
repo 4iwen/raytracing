@@ -6,8 +6,7 @@ AABB :: struct {
     #overlay (x) axis_interval: [3] Interval;
 }
 
-AABB_EMPTY:    AABB : .{  INTERVAL_EMPTY,    INTERVAL_EMPTY,    INTERVAL_EMPTY};
-AABB_UNIVERSE: AABB : .{INTERVAL_UNIVERSE, INTERVAL_UNIVERSE, INTERVAL_UNIVERSE};
+AABB_EMPTY: AABB : .{INTERVAL_EMPTY, INTERVAL_EMPTY, INTERVAL_EMPTY};
 
 make_aabb :: (
     x: Interval,
@@ -31,9 +30,9 @@ make_aabb :: (
     corner_b: Point3
 ) -> AABB {
     aabb: AABB;
-    aabb.x = ifx corner_a.x <= corner_b.x then make_interval(corner_a.x, corner_b.x) else make_interval(corner_b.x, corner_a.x);
-    aabb.y = ifx corner_a.y <= corner_b.y then make_interval(corner_a.y, corner_b.y) else make_interval(corner_b.y, corner_a.y);
-    aabb.z = ifx corner_a.z <= corner_b.z then make_interval(corner_a.z, corner_b.z) else make_interval(corner_b.z, corner_a.z);
+    aabb.x = make_interval(min(corner_a.x, corner_b.x), max(corner_a.x, corner_b.x));
+    aabb.y = make_interval(min(corner_a.y, corner_b.y), max(corner_a.y, corner_b.y));
+    aabb.z = make_interval(min(corner_a.z, corner_b.z), max(corner_a.z, corner_b.z));
 
     pad_to_minimums(*aabb);
 

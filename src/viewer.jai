@@ -1,6 +1,8 @@
+      #import "Atomics";
 #import "Basic";
 #import "GL";
 #import "Math";
+#import "Random";
 #import "String";
 #import "System";
 #import "Thread";
@@ -9,16 +11,21 @@ Simp  :: #import "Simp";
 Input :: #import "Input";
 #import "Window_Creation";
 
+// How many threads render the picture. The default is all the logical cores, set at the start of main.
+render_thread_count: s64 = 1;
+
 run_viewer :: (
     camera: *Camera,
     world:  *Hittable
 ) {
     viewer: Viewer;
-    viewer.camera      = camera;
-    viewer.world       = world;
-    viewer.framebuffer = make_framebuffer(camera.image_width, camera.image_height);
+    viewer.camera       = camera;
+    viewer.world        = world;
+    viewer.thread_count = render_thread_count;
+    viewer.framebuffer  = make_framebuffer(camera.image_width, camera.image_height);
     Simp.bitmap_alloc(*viewer.bitmap, cast(s32) camera.image_width, cast(s32) camera.image_height, .BGRA8);
     init(*viewer.bitmap_lock);
+    defer destroy(*viewer.bitmap_lock);
 
     window_width:   s32 = cast(s32) camera.image_width;
     window_height:  s32 = cast(s32) camera.image_height;
@@ -27,8 +34,10 @@ run_viewer :: (
     window_width, window_height = Simp.get_render_dimensions(window);
     Simp.set_render_target(window, .LEFT_HANDED);
 
+    // The threads get the heap as their allocator, because Flat_Pool is not thread safe.
     render_thread: Thread;
-    thread_init(*render_thread, render_thread_proc);
+    thread_started := thread_init(*render_thread, render_thread_proc,, context.default_allocator);
+    assert(thread_started, "Could not create the render thread");
     render_thread.data = *viewer;
     thread_start(*render_thread);
 
@@ -45,6 +54,8 @@ run_viewer :: (
 
     quit := false;
     while !quit {
+        push_allocator(context.default_allocator);
+
         Input.update_window_events();
 
         for Input.get_window_resizes() {
@@ -60,9 +71,9 @@ run_viewer :: (
             if it.type == .KEYBOARD && it.key_pressed && it.key_code == .ESCAPE then quit = true;
         }
 
-        // Copy the latest picture to the graphics card.
+        // Copy the latest picture to the graphics card, when there is a new one.
         lock(*viewer.bitmap_lock);
-        if viewer.has_picture {
+        if viewer.has_picture && viewer.samples_in_picture != samples_in_picture {
             Simp.texture_load_from_bitmap(*image_texture, *viewer.bitmap);
 
             if !has_loaded_picture {
@@ -71,7 +82,7 @@ run_viewer :: (
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             }
             has_loaded_picture = true;
-            if viewer.samples_in_picture != samples_in_picture then last_pass_at = seconds_since_init();
+            last_pass_at       = seconds_since_init();
             samples_in_picture = viewer.samples_in_picture;
         }
         is_finished := viewer.is_finished;
@@ -98,8 +109,6 @@ run_viewer :: (
 
         // Sample progress text, and once the picture is saved, where it went
         if font && has_loaded_picture {
-            push_allocator(context.default_allocator);
-
             line_height:       s64 = font.character_height + 4;
             time_left_text: string = "";
             if !has_saved_picture {
@@ -122,7 +131,7 @@ run_viewer :: (
     }
 
     // Let the render thread finish its current pass before the buffers it uses go away.
-    viewer.should_stop = true;
+    atomic_store(*viewer.should_stop, true);
     thread_is_done(*render_thread, -1);
     thread_deinit(*render_thread);
 }
@@ -130,15 +139,17 @@ run_viewer :: (
 #scope_file
 
 Viewer :: struct {
-    camera:     *Camera;
-    world:      *Hittable;
+    camera:          *Camera;
+    world:         *Hittable;
     framebuffer: Framebuffer;
     bitmap:      Simp.Bitmap; // What the window shows, converted from the framebuffer after every pass
-    bitmap_lock: Mutex;       // Guards bitmap, has_picture and is_finished
-    has_picture: bool;
-    is_finished: bool;        // Every sample has been taken
-    samples_in_picture: s64;  // How many samples the bitmap averages
-    should_stop: bool;
+    bitmap_lock:       Mutex; // Guards bitmap, has_picture and is_finished
+    has_picture:        bool;
+    is_finished:        bool; // Every sample has been taken
+    samples_in_picture:  s64; // How many samples the bitmap averages
+    thread_count:        s64; // How many threads render one pass
+    next_row:            s64; // The next row of the current pass that no thread has taken yet
+    should_stop:        bool; // Set by the window thread when it closes, read by the render threads
 }
 
 render_thread_proc :: (
@@ -146,8 +157,28 @@ render_thread_proc :: (
 ) -> s64 {
     viewer := cast(*Viewer) thread.data;
 
-    while !viewer.should_stop && viewer.framebuffer.sample_count < viewer.camera.samples_per_pixel {
-        camera_render_pass(viewer.camera, viewer.world, *viewer.framebuffer);
+    workers := NewArray(viewer.thread_count, Thread);
+    defer free(workers.data);
+
+    while !atomic_load(*viewer.should_stop) && viewer.framebuffer.sample_count < viewer.camera.samples_per_pixel {
+        // Render one pass with every worker taking rows until there are none left.
+        viewer.next_row = 0;
+        for * workers {
+            worker_started := thread_init(it, render_rows_thread_proc);
+            assert(worker_started, "Could not create a render worker");
+            it.data = viewer;
+            // New threads all start with the same random seed, so each gets its own.
+            random_seed(*it.starting_context.random_state, random_get());
+            thread_start(it);
+        }
+        for * workers {
+            thread_is_done(it, -1);
+            thread_deinit(it);
+        }
+
+        // A pass that was stopped halfway is not counted.
+        if atomic_load(*viewer.should_stop) then break;
+        viewer.framebuffer.sample_count += 1;
 
         lock(*viewer.bitmap_lock);
         update_bitmap(viewer);
@@ -160,6 +191,22 @@ render_thread_proc :: (
         lock(*viewer.bitmap_lock);
         viewer.is_finished = true;
         unlock(*viewer.bitmap_lock);
+    }
+
+    return 0;
+}
+
+// Takes rows of the current pass until there are none left.
+render_rows_thread_proc :: (
+    thread: *Thread
+) -> s64 {
+    viewer := cast(*Viewer) thread.data;
+
+    while !atomic_load(*viewer.should_stop) {
+        pixel_row := atomic_add(*viewer.next_row, 1);
+        if pixel_row >= viewer.camera.image_height break;
+
+        camera_render_row(viewer.camera, viewer.world, *viewer.framebuffer, pixel_row);
     }
 
     return 0;

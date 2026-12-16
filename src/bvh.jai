@@ -15,6 +15,7 @@ make_bvh_node :: (
     // There's a subtlety here. The list is copied by value, but a dynamic array only copies its
     // data pointer, so the objects themselves are shared with the original list. This matters
     // once the objects get sorted, because the original list will be reordered too.
+    assert(list.objects.count > 0, "A BVH needs at least one object");
     return make_bvh_node(list.objects, 0, list.objects.count);
 }
 

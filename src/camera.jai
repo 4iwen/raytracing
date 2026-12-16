@@ -21,7 +21,6 @@ Camera :: struct {
 
     // Calculated by initialize, which make_camera calls.
     image_height:            s64; // Rendered image height in pixel count
-    pixel_samples_scale: float32; // Color scale factor for a sum of pixel samples
     center:               Point3; // Center of camera
     pixel00_location:     Point3; // Location of pixel [0, 0]
     pixel_delta_u:       Vector3; // Offset to pixel to the right
@@ -46,6 +45,11 @@ make_camera :: (
     defocus_angle:  float32,
     focus_distance: float32
 ) -> Camera {
+    assert(
+        aspect_ratio > 0 && image_width > 0 && samples_per_pixel > 0,
+        "The camera needs a positive aspect ratio, image width and sample count"
+    );
+
     camera: Camera;
     camera.aspect_ratio      = aspect_ratio;
     camera.image_width       = image_width;
@@ -62,24 +66,21 @@ make_camera :: (
     return camera;
 }
 
-// Adds one more sample to every pixel of the framebuffer, which must have the size of the camera image.
-camera_render_pass :: (
+// Adds one more sample to every pixel of one row of the framebuffer, which must have the size of the camera image.
+camera_render_row :: (
     camera:      *Camera,
     world:       *Hittable,
-    framebuffer: *Framebuffer
+    framebuffer: *Framebuffer,
+    pixel_row:    s64
 ) {
     using camera;
 
-    for pixel_row: 0..image_height - 1 {
-        for pixel_column: 0..image_width - 1 {
-            ray: Ray = get_ray(camera, pixel_column, pixel_row);
-            framebuffer.color_sums[
-                pixel_row * image_width + pixel_column
-            ] += ray_color(ray, max_depth, world, background_color);
-        }
+    for pixel_column: 0..image_width - 1 {
+        ray: Ray = get_ray(camera, pixel_column, pixel_row);
+        framebuffer.color_sums[
+            pixel_row * image_width + pixel_column
+        ] += ray_color(ray, max_depth, world, background_color);
     }
-
-    framebuffer.sample_count += 1;
 }
 
 #scope_file
@@ -93,9 +94,7 @@ initialize :: (
     // Calculate the image height based on the image width and the aspect ratio.
     image_height = cast(s64) (cast(float32) image_width / aspect_ratio);
     // Ensure that it is at least 1.
-    image_height = ifx image_height < 1 then 1 else image_height;
-
-    pixel_samples_scale = 1.0 / samples_per_pixel;
+    image_height = max(image_height, 1);
 
     center = look_from;
 
