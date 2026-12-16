@@ -37,6 +37,8 @@ run_viewer :: (
     has_saved_picture:  bool;
     samples_in_picture: s64;
     saved_file_name:    string;
+    render_started_at:  float64 = seconds_since_init();
+    last_pass_at:       float64;
 
     FONT_SIZE :: 32;
     font := Simp.get_font_at_size("fonts", "ProggyForever-Regular.ttf", FONT_SIZE);
@@ -69,6 +71,7 @@ run_viewer :: (
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             }
             has_loaded_picture = true;
+            if viewer.samples_in_picture != samples_in_picture then last_pass_at = seconds_since_init();
             samples_in_picture = viewer.samples_in_picture;
         }
         is_finished := viewer.is_finished;
@@ -97,8 +100,15 @@ run_viewer :: (
         if font && has_loaded_picture {
             push_allocator(context.default_allocator);
 
-            line_height: s64 = font.character_height + 4;
-            draw_text_with_shadow(font, 10, 10 + font.character_height, tprint("Samples % / %", samples_in_picture, camera.samples_per_pixel));
+            line_height:       s64 = font.character_height + 4;
+            time_left_text: string = "";
+            if !has_saved_picture {
+                seconds_per_sample: float64 = (last_pass_at - render_started_at) / samples_in_picture;
+                finish_at:          float64 = last_pass_at + seconds_per_sample * (camera.samples_per_pixel - samples_in_picture);
+                seconds_left:           s64 = max(0, cast(s64) (finish_at - seconds_since_init()));
+                time_left_text = tprint(", %:% left", seconds_left / 60, FormatInt.{value = seconds_left % 60, minimum_digits = 2});
+            }
+            draw_text_with_shadow(font, 10, 10 + font.character_height, tprint("Samples % / %%", samples_in_picture, camera.samples_per_pixel, time_left_text));
             if has_saved_picture {
                 draw_text_with_shadow(font, 10, 10 + font.character_height + line_height, tprint("Saved to %", saved_file_name));
             }
