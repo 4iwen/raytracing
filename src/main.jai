@@ -19,6 +19,10 @@
 #load "camera.jai";
 #load "viewer.jai";
 
+IMAGE_WIDTH       :: 1280; // Image width in pixel count
+SAMPLES_PER_PIXEL ::  500; // Count of random samples for each pixel
+MAX_DEPTH         ::   50; // Maximum number of ray bounces into the scene
+
 Arguments :: struct {
     threads: s64; // How many threads render the picture, the default is all the logical cores
 }
@@ -117,9 +121,9 @@ bouncing_spheres :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 400,
-        samples_per_pixel = 100,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
@@ -154,9 +158,9 @@ checkered_spheres :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 400,
-        samples_per_pixel = 100,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
@@ -184,9 +188,9 @@ earth :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 512,
-        samples_per_pixel = 100,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{0, 0, 12},
@@ -216,9 +220,9 @@ perlin_spheres :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 400,
-        samples_per_pixel = 100,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 20,
         look_from         = .{13, 2, 3},
@@ -260,9 +264,9 @@ quads :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 1.0,
-        image_width       = 400,
-        samples_per_pixel = 100,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0.7, 0.8, 1},
         vertical_fov      = 80,
         look_from         = .{0, 0, 9},
@@ -298,9 +302,9 @@ simple_light :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 400,
-        samples_per_pixel = 10000,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0, 0, 0},
         vertical_fov      = 20,
         look_from         = .{26, 3, 6},
@@ -343,9 +347,9 @@ cornell_box :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 1.0,
-        image_width       = 600,
-        samples_per_pixel = 200,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0, 0, 0},
         vertical_fov      = 40,
         look_from         = .{278, 278, -800},
@@ -451,9 +455,9 @@ showcase :: () {
     // Rendering
     camera: Camera = make_camera(
         aspect_ratio      = 16.0 / 9.0,
-        image_width       = 1920,
-        samples_per_pixel = 1000,
-        max_depth         = 50,
+        image_width       = IMAGE_WIDTH,
+        samples_per_pixel = SAMPLES_PER_PIXEL,
+        max_depth         = MAX_DEPTH,
         background_color  = .{0.1, 0.1, 0.1},
         vertical_fov      = 35,
         look_from         = .{0, 3.5, 16},
