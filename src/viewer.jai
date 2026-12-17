@@ -1,4 +1,4 @@
-      #import "Atomics";
+#import "Atomics";
 #import "Basic";
 #import "GL";
 #import "Math";
@@ -23,12 +23,17 @@ run_viewer :: (
     viewer.world        = world;
     viewer.thread_count = render_thread_count;
     viewer.framebuffer  = make_framebuffer(camera.image_width, camera.image_height);
-    Simp.bitmap_alloc(*viewer.bitmap, cast(s32) camera.image_width, cast(s32) camera.image_height, .BGRA8);
+    for * viewer.bitmaps {
+        Simp.bitmap_alloc(it, cast(s32) camera.image_width, cast(s32) camera.image_height, .BGRA8);
+    }
+    viewer.back_bitmap  = *viewer.bitmaps[0];
+    viewer.ready_bitmap = *viewer.bitmaps[1];
+    front_bitmap       := *viewer.bitmaps[2]; // The one the window uploads, only the window thread touches it.
     init(*viewer.bitmap_lock);
     defer destroy(*viewer.bitmap_lock);
 
-    window_width:   s32 = cast(s32) camera.image_width;
-    window_height:  s32 = cast(s32) camera.image_height;
+    window_width:   s32 = INITIAL_WINDOW_WIDTH;
+    window_height:  s32 = INITIAL_WINDOW_HEIGHT;
     window: Window_Type = create_window(window_width, window_height, "Raytracing");
     Simp.prepare_window(window, 0);
     window_width, window_height = Simp.get_render_dimensions(window);
@@ -49,6 +54,11 @@ run_viewer :: (
     render_started_at:  float64 = seconds_since_init();
     last_pass_at:       float64;
 
+    view_zoom:   float32 = 1;
+    view_offset: Vector2;
+    is_panning:  bool;
+    last_mouse:  Vector2;
+
     FONT_SIZE :: 32;
     font := Simp.get_font_at_size("fonts", "ProggyForever-Regular.ttf", FONT_SIZE);
 
@@ -66,15 +76,47 @@ run_viewer :: (
             }
         }
 
+        fit_scale:     float32 = min(cast(float32) window_width / camera.image_width, cast(float32) window_height / camera.image_height);
+        fitted_size:   Vector2 = .{camera.image_width * fit_scale, camera.image_height * fit_scale};
+        fitted_origin: Vector2 = .{(window_width - fitted_size.x) / 2, (window_height - fitted_size.y) / 2};
+
+        mouse_x, mouse_y, has_mouse := get_mouse_pointer_position(window, false);
+        mouse := Vector2.{cast(float32) mouse_x, cast(float32) mouse_y};
+
         for Input.events_this_frame {
             if it.type == .QUIT then quit = true;
+            if it.type == .KEYBOARD && it.key_code == .MOUSE_BUTTON_MIDDLE then is_panning = it.key_pressed != 0;
+            if it.type == .MOUSE_WHEEL && has_mouse {
+                // Zoom in on the point under the mouse.
+                new_zoom: float32 = clamp(view_zoom * pow(ZOOM_PER_WHEEL_STEP, cast(float32) it.wheel_delta / WHEEL_UNITS_PER_STEP), MIN_ZOOM, MAX_ZOOM);
+                picture_origin: Vector2 = fitted_origin + view_offset;
+                view_offset = mouse - (mouse - picture_origin) * (new_zoom / view_zoom) - fitted_origin;
+                view_zoom   = new_zoom;
+            }
+            if it.type == .KEYBOARD && it.key_pressed && it.key_code == cast(Input.Key_Code) #char "F" {
+                // Fit the picture to the window.
+                view_zoom   = 1;
+                view_offset = .{0, 0};
+            }
             if it.type == .KEYBOARD && it.key_pressed && it.key_code == .ESCAPE then quit = true;
         }
 
-        // Copy the latest picture to the graphics card, when there is a new one.
+        if is_panning && has_mouse then view_offset += mouse - last_mouse;
+        last_mouse = mouse;
+
+        // Take the latest finished picture, when there is a new one.
         lock(*viewer.bitmap_lock);
-        if viewer.has_picture && viewer.samples_in_picture != samples_in_picture {
-            Simp.texture_load_from_bitmap(*image_texture, *viewer.bitmap);
+        has_new_picture := viewer.has_picture && viewer.samples_in_picture != samples_in_picture;
+        if has_new_picture {
+            swap(*front_bitmap, *viewer.ready_bitmap);
+            samples_in_picture = viewer.samples_in_picture;
+        }
+        is_finished := viewer.is_finished;
+        unlock(*viewer.bitmap_lock);
+
+        // Copy the picture to the graphics card, without the render threads having to wait for it.
+        if has_new_picture {
+            Simp.texture_load_from_bitmap(*image_texture, front_bitmap);
 
             if !has_loaded_picture {
                 glBindTexture(GL_TEXTURE_2D, image_texture.gl_handle);
@@ -83,14 +125,11 @@ run_viewer :: (
             }
             has_loaded_picture = true;
             last_pass_at       = seconds_since_init();
-            samples_in_picture = viewer.samples_in_picture;
         }
-        is_finished := viewer.is_finished;
-        unlock(*viewer.bitmap_lock);
 
         // Save the picture once, when every sample has been taken.
         if is_finished && !has_saved_picture {
-            saved_file_name   = save_picture(*viewer);
+            saved_file_name   = save_picture(*viewer, front_bitmap);
             has_saved_picture = true;
         }
 
@@ -98,20 +137,25 @@ run_viewer :: (
         if has_loaded_picture {
             Simp.set_shader_for_images(*image_texture);
             Simp.immediate_begin();
+            picture_left:   float32 = fitted_origin.x + view_offset.x;
+            picture_top:    float32 = fitted_origin.y + view_offset.y;
+            picture_right:  float32 = picture_left + fitted_size.x * view_zoom;
+            picture_bottom: float32 = picture_top  + fitted_size.y * view_zoom;
             Simp.immediate_quad(
-                .{0, 0},
-                .{cast(float32) window_width, 0},
-                .{cast(float32) window_width, cast(float32) window_height},
-                .{0, cast(float32) window_height}
+                .{picture_left,  picture_top},
+                .{picture_right, picture_top},
+                .{picture_right, picture_bottom},
+                .{picture_left,  picture_bottom}
             );
         }
         Simp.immediate_flush();
 
-        // Sample progress text, and once the picture is saved, where it went
-        if font && has_loaded_picture {
+        if font {
             line_height:       s64 = font.character_height + 4;
+            
+            // Top left: Sample progress text, and once the picture is saved, where it went
             time_left_text: string = "";
-            if !has_saved_picture {
+            if !has_saved_picture && has_loaded_picture {
                 seconds_per_sample: float64 = (last_pass_at - render_started_at) / samples_in_picture;
                 finish_at:          float64 = last_pass_at + seconds_per_sample * (camera.samples_per_pixel - samples_in_picture);
                 seconds_left:           s64 = max(0, cast(s64) (finish_at - seconds_since_init()));
@@ -120,6 +164,14 @@ run_viewer :: (
             draw_text_with_shadow(font, 10, 10 + font.character_height, tprint("Samples % / %%", samples_in_picture, camera.samples_per_pixel, time_left_text));
             if has_saved_picture {
                 draw_text_with_shadow(font, 10, 10 + font.character_height + line_height, tprint("Saved to %", saved_file_name));
+            }
+
+            // Top right: Zoom and controls
+            zoom_percent: s64 = cast(s64) (fit_scale * view_zoom * 100 + 0.5);
+            right_lines := string.[tprint("Zoom %\%", zoom_percent), "Scroll wheel: zoom", "Middle button drag: pan", "F: fit to window"];
+            for right_lines {
+                text_width := Simp.prepare_text(font, it);
+                draw_text_with_shadow(font, window_width - text_width - 10, 10 + font.character_height + it_index * line_height, it);
             }
         }
 
@@ -138,18 +190,32 @@ run_viewer :: (
 
 #scope_file
 
+INITIAL_WINDOW_WIDTH  :: 1280;
+INITIAL_WINDOW_HEIGHT ::  720;
+
+ZOOM_PER_WHEEL_STEP :: 1.2;
+MIN_ZOOM            :: 0.1;
+MAX_ZOOM            :: 50.0;
+#if OS == .MACOS {
+    WHEEL_UNITS_PER_STEP :: 10.0;
+} else {
+    WHEEL_UNITS_PER_STEP :: 120.0;
+}
+
 Viewer :: struct {
-    camera:          *Camera;
-    world:         *Hittable;
-    framebuffer: Framebuffer;
-    bitmap:      Simp.Bitmap; // What the window shows, converted from the framebuffer after every pass
-    bitmap_lock:       Mutex; // Guards bitmap, has_picture and is_finished
-    has_picture:        bool;
-    is_finished:        bool; // Every sample has been taken
-    samples_in_picture:  s64; // How many samples the bitmap averages
-    thread_count:        s64; // How many threads render one pass
-    next_row:            s64; // The next row of the current pass that no thread has taken yet
-    should_stop:        bool; // Set by the window thread when it closes, read by the render threads
+    camera:            *Camera;
+    world:           *Hittable;
+    framebuffer:   Framebuffer;
+    bitmaps: [3]   Simp.Bitmap; // The back, ready and front bitmaps, swapped by pointer so nothing is ever copied
+    back_bitmap:  *Simp.Bitmap; // The pass in progress, converted row by row by the render threads
+    ready_bitmap: *Simp.Bitmap; // The last finished pass, waiting for the window to take it
+    bitmap_lock:         Mutex; // Guards ready_bitmap, has_picture, is_finished and samples_in_picture
+    has_picture:          bool;
+    is_finished:          bool; // Every sample has been taken
+    samples_in_picture:    s64; // How many samples the bitmap averages
+    thread_count:          s64; // How many threads render one pass
+    next_row:              s64; // The next row of the current pass that no thread has taken yet
+    should_stop:          bool; // Set by the window thread when it closes, read by the render threads
 }
 
 render_thread_proc :: (
@@ -181,7 +247,7 @@ render_thread_proc :: (
         viewer.framebuffer.sample_count += 1;
 
         lock(*viewer.bitmap_lock);
-        update_bitmap(viewer);
+        swap(*viewer.back_bitmap, *viewer.ready_bitmap);
         viewer.has_picture        = true;
         viewer.samples_in_picture = viewer.framebuffer.sample_count;
         unlock(*viewer.bitmap_lock);
@@ -207,6 +273,7 @@ render_rows_thread_proc :: (
         if pixel_row >= viewer.camera.image_height break;
 
         camera_render_row(viewer.camera, viewer.world, *viewer.framebuffer, pixel_row);
+        update_bitmap_row(viewer, pixel_row);
     }
 
     return 0;
@@ -225,16 +292,17 @@ draw_text_with_shadow :: (
 
 // Writes the finished image as a PNG next to the executable and returns its file name.
 save_picture :: (
-    viewer: *Viewer
+    viewer: *Viewer,
+    bitmap: *Simp.Bitmap
 ) -> string {
-    width:  s32 = viewer.bitmap.width;
-    height: s32 = viewer.bitmap.height;
+    width:  s32 = bitmap.width;
+    height: s32 = bitmap.height;
 
     rgb_bytes := NewArray(width * height * 3, u8);
     for pixel: 0..width * height - 1 {
-        rgb_bytes[pixel * 3 + 0] = viewer.bitmap.data[pixel * 4 + 2];
-        rgb_bytes[pixel * 3 + 1] = viewer.bitmap.data[pixel * 4 + 1];
-        rgb_bytes[pixel * 3 + 2] = viewer.bitmap.data[pixel * 4 + 0];
+        rgb_bytes[pixel * 3 + 0] = bitmap.data[pixel * 4 + 2];
+        rgb_bytes[pixel * 3 + 1] = bitmap.data[pixel * 4 + 1];
+        rgb_bytes[pixel * 3 + 2] = bitmap.data[pixel * 4 + 0];
     }
 
     file_name := tprint("raytracing_%_samples.png", viewer.framebuffer.sample_count);
@@ -245,17 +313,19 @@ save_picture :: (
     return copy_string(file_name);
 }
 
-// Averages the samples collected so far into the bytes of the bitmap.
-update_bitmap :: (
-    viewer: *Viewer
+// Averages the samples of one row, including the one that was just added, into the bytes of the back bitmap.
+update_bitmap_row :: (
+    viewer:    *Viewer,
+    pixel_row:  s64
 ) {
-    sample_scale: float32 = 1.0 / viewer.framebuffer.sample_count;
+    sample_scale: float32 = 1.0 / (viewer.framebuffer.sample_count + 1);
 
-    for pixel: 0..viewer.framebuffer.color_sums.count - 1 {
+    for pixel_column: 0..viewer.camera.image_width - 1 {
+        pixel := pixel_row * viewer.camera.image_width + pixel_column;
         red_byte, green_byte, blue_byte := color_to_bytes(sample_scale * viewer.framebuffer.color_sums[pixel]);
-        viewer.bitmap.data[pixel * 4 + 0] = cast(u8) blue_byte;
-        viewer.bitmap.data[pixel * 4 + 1] = cast(u8) green_byte;
-        viewer.bitmap.data[pixel * 4 + 2] = cast(u8) red_byte;
-        viewer.bitmap.data[pixel * 4 + 3] = 255;
+        viewer.back_bitmap.data[pixel * 4 + 0] = cast(u8) blue_byte;
+        viewer.back_bitmap.data[pixel * 4 + 1] = cast(u8) green_byte;
+        viewer.back_bitmap.data[pixel * 4 + 2] = cast(u8) red_byte;
+        viewer.back_bitmap.data[pixel * 4 + 3] = 255;
     }
 }
