@@ -2,7 +2,7 @@
 #import "Math";
 #import "Random";
 
-#load "material.jai";
+#load "../materials/material.jai";
 #load "framebuffer.jai";
 
 Camera :: struct {
@@ -20,16 +20,16 @@ Camera :: struct {
     focus_distance: float32 = 10;          // Distance from camera look_from point to plane of perfect focus
 
     // Calculated by initialize, which make_camera calls.
-    image_height:            s64; // Rendered image height in pixel count
-    center:               Point3; // Center of camera
-    pixel00_location:     Point3; // Location of pixel [0, 0]
-    pixel_delta_u:       Vector3; // Offset to pixel to the right
-    pixel_delta_v:       Vector3; // Offset to pixel below
-    frame_u:             Vector3; // Camera frame basis vector, pointing to camera right
-    frame_v:             Vector3; // Camera frame basis vector, pointing to camera up
-    frame_w:             Vector3; // Camera frame basis vector, pointing opposite the view direction
-    defocus_disk_u:      Vector3; // Defocus disk horizontal radius
-    defocus_disk_v:      Vector3; // Defocus disk vertical radius
+    image_height:        s64; // Rendered image height in pixel count
+    center:           Point3; // Center of camera
+    pixel00_location: Point3; // Location of pixel [0, 0]
+    pixel_delta_u:   Vector3; // Offset to pixel to the right
+    pixel_delta_v:   Vector3; // Offset to pixel below
+    frame_u:         Vector3; // Camera frame basis vector, pointing to camera right
+    frame_v:         Vector3; // Camera frame basis vector, pointing to camera up
+    frame_w:         Vector3; // Camera frame basis vector, pointing opposite the view direction
+    defocus_disk_u:  Vector3; // Defocus disk horizontal radius
+    defocus_disk_v:  Vector3; // Defocus disk vertical radius
 }
 
 make_camera :: (
