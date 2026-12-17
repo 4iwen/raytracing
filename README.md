@@ -15,7 +15,7 @@ Following the books and tutorials from:
 ## Rendering
 
 To open the live render window:
-```
+```bash
 ./bin/raytracing
 
 # Specify number of threads to use while rendering.
